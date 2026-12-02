@@ -150,6 +150,27 @@
             </button>
           </div>
 
+          <!-- Index Filter (あ行〜わ行 / A〜Z) & Sort Bar -->
+          <div class="mb-4 p-3 rounded-xl bg-obsidian/80 border border-white/10 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="inline-flex items-center gap-1 bg-surface p-0.5 rounded-lg border border-white/10" id="index-mode-tabs">
+                <button type="button" data-index-mode="all" class="index-mode-btn px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors">すべて</button>
+                <button type="button" data-index-mode="kana" class="index-mode-btn px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors">あ〜わ行</button>
+                <button type="button" data-index-mode="alpha" class="index-mode-btn px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors">A〜Z</button>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <label for="select-list-sort" class="text-[11px] text-muted">並び替え:</label>
+                <select id="select-list-sort" class="px-2.5 py-1 rounded-lg bg-surface border border-white/10 text-[11px] text-cream focus:outline-none focus:border-gold">
+                  <option value="default">標準（おすすめ順）</option>
+                  <option value="title">タイトル順（あ→わ / A→Z）</option>
+                  <option value="yearDesc">公開年が新しい順</option>
+                  <option value="yearAsc">公開年が古い順</option>
+                </select>
+              </div>
+            </div>
+            <div id="index-char-bar" class="hidden flex flex-wrap gap-1"></div>
+          </div>
+
           <!-- Status Bar -->
           <div id="status-bar" class="hidden mb-3 px-3.5 py-2 rounded-xl bg-obsidian border border-white/10 text-xs text-muted flex items-center gap-2">
             <span id="status-spinner" class="hidden w-3.5 h-3.5 rounded-full border-2 border-gold border-t-transparent spinner"></span>
@@ -208,10 +229,16 @@
             </div>
           </div>
 
-          <!-- Poster Label Toggle -->
-          <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-obsidian/70 border border-white/10 mb-3.5">
-            <label for="toggle-overlay-text" class="text-xs text-cream/90 cursor-pointer select-none">ポスター上にタイトル文字を重ねる</label>
-            <input id="toggle-overlay-text" type="checkbox" class="w-4 h-4 accent-amber-400 cursor-pointer">
+          <!-- Poster Label & Badge Toggles -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3.5">
+            <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-obsidian/70 border border-white/10">
+              <label for="toggle-overlay-text" class="text-xs text-cream/90 cursor-pointer select-none">タイトル文字を重ねる</label>
+              <input id="toggle-overlay-text" type="checkbox" class="w-4 h-4 accent-amber-400 cursor-pointer">
+            </div>
+            <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-obsidian/70 border border-white/10">
+              <label for="toggle-rank-badge" class="text-xs text-cream/90 cursor-pointer select-none">番号（01〜09）を表示</label>
+              <input id="toggle-rank-badge" type="checkbox" checked class="w-4 h-4 accent-amber-400 cursor-pointer">
+            </div>
           </div>
 
           <!-- Live Canvas Preview -->
@@ -405,11 +432,15 @@
         totalResults: 0,
         lastMode: 'top_rated',
         lastQuery: '',
+        indexMode: 'all',
+        indexChar: '',
+        listSort: 'default',
         isLoadingMore: false,
         selected: [],
         layout: 'grid9',
         theme: 'gold',
         overlayText: false,
+        showRankBadge: true,
         cardTitle: '人生を変えた映画 9選',
         titleTouched: false,
         userHandle: '',
@@ -450,6 +481,7 @@
             layout: state.layout,
             theme: state.theme,
             overlayText: state.overlayText,
+            showRankBadge: state.showRankBadge,
             cardTitle: state.cardTitle,
             titleTouched: state.titleTouched,
             userHandle: state.userHandle,
@@ -473,6 +505,7 @@
           if (p.layout && LAYOUT_CONFIG[p.layout]) state.layout = p.layout;
           if (p.theme && THEMES[p.theme]) state.theme = p.theme;
           if (typeof p.overlayText === 'boolean') state.overlayText = p.overlayText;
+          if (typeof p.showRankBadge === 'boolean') state.showRankBadge = p.showRankBadge;
           if (typeof p.cardTitle === 'string') state.cardTitle = p.cardTitle;
           if (typeof p.titleTouched === 'boolean') state.titleTouched = p.titleTouched;
           if (typeof p.userHandle === 'string') state.userHandle = p.userHandle;
@@ -636,17 +669,118 @@
         });
       }
 
+      const KANA_GROUPS = [
+        { key: 'あ', label: 'あ行', chars: 'あいうえおぁぃぅぇぉゔ' },
+        { key: 'か', label: 'か行', chars: 'かきくけこがぎぐげご' },
+        { key: 'さ', label: 'さ行', chars: 'さしすせそざじずぜぞ' },
+        { key: 'た', label: 'た行', chars: 'たちつてとだぢづでどっ' },
+        { key: 'な', label: 'な行', chars: 'なにぬねの' },
+        { key: 'は', label: 'は行', chars: 'はひふへほばびぶべぼぱぴぷぺぽ' },
+        { key: 'ま', label: 'ま行', chars: 'まみむめも' },
+        { key: 'や', label: 'や行', chars: 'やゆよゃゅょ' },
+        { key: 'ら', label: 'ら行', chars: 'らりるれろ' },
+        { key: 'わ', label: 'わ行', chars: 'わをんゎ' }
+      ];
+      const ALPHA_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').concat(['0-9']);
+
+      function toHiragana(str) {
+        return String(str || '').normalize('NFKC').replace(/[\u30A1-\u30F6]/g, ch =>
+          String.fromCharCode(ch.charCodeAt(0) - 0x60)
+        );
+      }
+
+      function matchesIndexFilter(movie) {
+        if (state.indexMode === 'all' || !state.indexChar) return true;
+        const titleNorm = toHiragana(movie.title).trim();
+        const origNorm = String(movie.originalTitle || '').normalize('NFKC').trim();
+
+        if (state.indexMode === 'kana') {
+          const group = KANA_GROUPS.find(g => g.key === state.indexChar);
+          if (!group) return true;
+          const first = titleNorm.charAt(0);
+          return group.chars.includes(first);
+        }
+
+        if (state.indexMode === 'alpha') {
+          const candidates = [titleNorm, origNorm, origNorm.replace(/^(the|a|an)\s+/i, '')]
+            .map(s => s.trim().toUpperCase())
+            .filter(Boolean);
+          if (state.indexChar === '0-9') {
+            return candidates.some(s => /^[0-9]/.test(s));
+          }
+          return candidates.some(s => s.startsWith(state.indexChar));
+        }
+        return true;
+      }
+
+      function getDisplayedResults() {
+        let list = state.results.filter(matchesIndexFilter);
+        if (state.listSort === 'title') {
+          list = [...list].sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'ja'));
+        } else if (state.listSort === 'yearDesc') {
+          list = [...list].sort((a, b) => (Number(b.year) || 0) - (Number(a.year) || 0));
+        } else if (state.listSort === 'yearAsc') {
+          list = [...list].sort((a, b) => (Number(a.year) || 9999) - (Number(b.year) || 9999));
+        }
+        return list;
+      }
+
+      function renderIndexControls() {
+        document.querySelectorAll('#index-mode-tabs .index-mode-btn').forEach(btn => {
+          const active = btn.getAttribute('data-index-mode') === state.indexMode;
+          btn.className = `index-mode-btn px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors ${
+            active ? 'bg-gold text-obsidian' : 'text-muted hover:text-cream'
+          }`;
+        });
+
+        const bar = document.getElementById('index-char-bar');
+        if (state.indexMode === 'all') {
+          bar.classList.add('hidden');
+          bar.innerHTML = '';
+          return;
+        }
+        bar.classList.remove('hidden');
+
+        if (state.indexMode === 'kana') {
+          bar.innerHTML = KANA_GROUPS.map(g => {
+            const active = state.indexChar === g.key;
+            return `<button type="button" data-index-char="${g.key}" class="px-2 py-1 rounded-md text-[11px] font-medium border transition-colors ${
+              active ? 'bg-gold text-obsidian border-gold font-bold' : 'bg-surface text-cream/85 border-white/10 hover:border-gold/50'
+            }">${g.label}</button>`;
+          }).join('');
+        } else {
+          bar.innerHTML = ALPHA_CHARS.map(ch => {
+            const active = state.indexChar === ch;
+            return `<button type="button" data-index-char="${ch}" class="min-w-[26px] px-1.5 py-1 rounded-md text-[11px] font-medium border text-center transition-colors ${
+              active ? 'bg-gold text-obsidian border-gold font-bold' : 'bg-surface text-cream/85 border-white/10 hover:border-gold/50'
+            }">${ch}</button>`;
+          }).join('');
+        }
+      }
+
       function renderResults() {
+        renderIndexControls();
         const grid = document.getElementById('results-grid');
         const empty = document.getElementById('results-empty');
-        if (state.results.length === 0) {
+        const displayed = getDisplayedResults();
+
+        if (state.results.length > 0) {
+          const filterLabel = (state.indexMode !== 'all' && state.indexChar)
+            ? `（${state.indexMode === 'kana' ? state.indexChar + '行' : state.indexChar}で絞り込み：${displayed.length}件 / 読込済${state.results.length}件）`
+            : `${state.results.length}件表示中${state.totalResults > state.results.length ? ` / 全${state.totalResults.toLocaleString()}件` : ''}（クリックして選択）`;
+          setStatus(filterLabel, false);
+        }
+
+        if (displayed.length === 0) {
           grid.innerHTML = '';
           empty.classList.remove('hidden');
+          const hasMore = state.useServerApi && Boolean(state.nextPage);
+          document.getElementById('load-more-wrap').classList.toggle('hidden', !hasMore);
           return;
         }
         empty.classList.add('hidden');
         const activeSelected = state.selected.slice(0, getMaxSlots());
-        grid.innerHTML = state.results.map(m => {
+        grid.innerHTML = displayed.map(m => {
           const selIdx = activeSelected.findIndex(s => s.movieId === m.id);
           const isSelected = selIdx !== -1;
           return `
@@ -885,15 +1019,21 @@
               ctx.fillRect(cx, cy + cellH * 0.72, cellW, cellH * 0.28);
             }
 
-            // Rank Badge
-            const badgeText = String(i + 1).padStart(2, '0');
-            ctx.fillStyle = th.badgeBg;
-            drawRoundedRect(ctx, cx + 14, cy + 14, 42, 26, 7);
-            ctx.fill();
-            ctx.fillStyle = th.badgeText;
-            ctx.textAlign = 'center';
-            ctx.font = '700 14px Inter, sans-serif';
-            ctx.fillText(badgeText, cx + 35, cy + 32);
+            // Rank Badge (vertically & horizontally centered)
+            if (state.showRankBadge) {
+              const badgeText = String(i + 1).padStart(2, '0');
+              const bw = 46, bh = 28, bx = cx + 12, by = cy + 12;
+              ctx.save();
+              ctx.fillStyle = th.badgeBg;
+              drawRoundedRect(ctx, bx, by, bw, bh, 7);
+              ctx.fill();
+              ctx.fillStyle = th.badgeText;
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.font = '700 16px Inter, "Hiragino Kaku Gothic ProN", sans-serif';
+              ctx.fillText(badgeText, bx + bw / 2, by + bh / 2 + 1);
+              ctx.restore();
+            }
 
             const innerPad = state.layout === 'grid9' ? 16 : 22;
             const textMaxW = cellW - innerPad * 2;
@@ -976,17 +1116,39 @@
         renderAll();
       }
 
-      function buildShareText() {
+      function buildShareUrl() {
+        const max = getMaxSlots();
+        const visible = state.selected.slice(0, max);
+        const tmdbIds = visible
+          .map(s => String(s.movieId || ''))
+          .filter(id => id.startsWith('tmdb-'))
+          .map(id => id.replace(/^tmdb-/, ''))
+          .filter(id => /^\d+$/.test(id));
+        const origin = (window.location.origin && window.location.origin !== 'null') ? window.location.origin : '';
+        if (!origin) return '';
+        const params = new URLSearchParams();
+        if (tmdbIds.length > 0) params.set('m', tmdbIds.join(','));
+        params.set('l', state.layout);
+        params.set('th', state.theme);
+        const title = state.cardTitle.trim() || LAYOUT_CONFIG[state.layout].defaultTitle;
+        params.set('t', title);
+        if (state.userHandle.trim()) params.set('u', state.userHandle.trim());
+        return `${origin}/s?${params.toString()}`;
+      }
+
+      function buildShareText(includeUrl) {
         const max = getMaxSlots();
         const visible = state.selected.slice(0, max).map(s => state.movieCache[s.movieId]).filter(Boolean);
         const title = state.cardTitle.trim() || LAYOUT_CONFIG[state.layout].defaultTitle;
-        if (visible.length === 0) return `${title}\n#人生を変えた映画 #映画好きと繋がりたい`;
+        const shareUrl = includeUrl ? buildShareUrl() : '';
+        const urlPart = shareUrl ? `\n${shareUrl}` : '';
+        if (visible.length === 0) return `${title}\n#人生を変えた映画 #映画好きと繋がりたい${urlPart}`;
         const lines = visible.map((m, i) => `${i + 1}. 『${m.title}』`).join('\n');
-        return `${title}\n\n${lines}\n\n#人生を変えた映画 #映画好きと繋がりたい`;
+        return `${title}\n\n${lines}\n\n#人生を変えた映画 #映画好きと繋がりたい${urlPart}`;
       }
 
       function copyShareText() {
-        const text = buildShareText();
+        const text = buildShareText(true);
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(text).then(() => showToast('投稿用テキストをコピーしました')).catch(() => fallbackCopy(text));
         } else {
@@ -1027,9 +1189,15 @@
       }
 
       function shareToX() {
-        const text = encodeURIComponent(buildShareText());
-        window.open(`https://twitter.com/intent/tweet?text=${text}`, '_blank', 'noopener,noreferrer');
-        showToast('Xの投稿画面を開きました（保存した画像を添付してください）');
+        const text = encodeURIComponent(buildShareText(false));
+        const shareUrl = buildShareUrl();
+        const intentUrl = shareUrl
+          ? `https://twitter.com/intent/tweet?text=${text}&url=${encodeURIComponent(shareUrl)}`
+          : `https://twitter.com/intent/tweet?text=${text}`;
+        window.open(intentUrl, '_blank', 'noopener,noreferrer');
+        showToast(shareUrl
+          ? 'Xの投稿画面を開きました（URLから公式ポスター画像カードが自動表示されます）'
+          : 'Xの投稿画面を開きました');
       }
 
       function resizeUploadedImage(file, callback) {
@@ -1123,6 +1291,28 @@
         loadMovieList('search', q);
       });
 
+      document.getElementById('index-mode-tabs').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-index-mode]');
+        if (!btn) return;
+        const mode = btn.getAttribute('data-index-mode');
+        state.indexMode = mode;
+        state.indexChar = mode === 'kana' ? 'あ' : (mode === 'alpha' ? 'A' : '');
+        renderResults();
+      });
+
+      document.getElementById('index-char-bar').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-index-char]');
+        if (!btn) return;
+        const ch = btn.getAttribute('data-index-char');
+        state.indexChar = (state.indexChar === ch) ? '' : ch;
+        renderResults();
+      });
+
+      document.getElementById('select-list-sort').addEventListener('change', (e) => {
+        state.listSort = e.target.value;
+        renderResults();
+      });
+
       document.getElementById('btn-load-more').addEventListener('click', () => {
         if (state.isLoadingMore || !state.nextPage) return;
         loadMovieList(state.lastMode, state.lastQuery, state.nextPage, true);
@@ -1166,6 +1356,12 @@
 
       document.getElementById('toggle-overlay-text').addEventListener('change', (e) => {
         state.overlayText = e.target.checked;
+        saveState();
+        renderCanvas();
+      });
+
+      document.getElementById('toggle-rank-badge').addEventListener('change', (e) => {
+        state.showRankBadge = e.target.checked;
         saveState();
         renderCanvas();
       });
@@ -1312,12 +1508,58 @@
         }
       });
 
+      async function hydrateFromShareQuery() {
+        const sp = new URLSearchParams(window.location.search);
+        const rawM = sp.get('m');
+        if (!rawM) return;
+        const l = sp.get('l');
+        const th = sp.get('th');
+        const t = sp.get('t');
+        const u = sp.get('u');
+        if (l && LAYOUT_CONFIG[l]) state.layout = l;
+        if (th && THEMES[th]) state.theme = th;
+        if (t) {
+          state.cardTitle = t;
+          state.titleTouched = true;
+        }
+        if (u) state.userHandle = u;
+
+        document.getElementById('input-card-title').value = state.cardTitle;
+        document.getElementById('input-user-handle').value = state.userHandle;
+
+        try {
+          const res = await fetch(`/api/movies?ids=${encodeURIComponent(rawM)}`);
+          if (!res.ok) return;
+          const data = await res.json();
+          if (!data || !Array.isArray(data.results) || data.results.length === 0) return;
+          state.selected = [];
+          data.results.forEach(m => {
+            const movieObj = {
+              id: 'tmdb-' + m.id,
+              title: m.title,
+              originalTitle: m.originalTitle || '',
+              director: '',
+              year: m.year || '',
+              posterUrl: m.posterPath ? `/api/poster?path=${encodeURIComponent(m.posterPath)}` : ''
+            };
+            state.movieCache[movieObj.id] = movieObj;
+            state.selected.push({ movieId: movieObj.id, note: '', customImage: '' });
+          });
+          renderAll();
+          showToast('シェアされた映画リストを読み込みました');
+        } catch (err) {
+          // Ignore restore error
+        }
+      }
+
       loadState();
       document.getElementById('input-card-title').value = state.cardTitle;
       document.getElementById('input-user-handle').value = state.userHandle;
       document.getElementById('input-footer-note').value = state.footerNote;
       document.getElementById('toggle-overlay-text').checked = state.overlayText;
+      document.getElementById('toggle-rank-badge').checked = state.showRankBadge;
       renderAll();
+      hydrateFromShareQuery();
       loadMovieList('top_rated', '');
     })();
   </script>
