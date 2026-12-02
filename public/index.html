@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>人生を変えた映画メーカー — 選んで画像にして共有しよう</title>
+  <meta name="description" content="人生を変えた映画を選んで公式ポスター入りの1枚の画像にまとめ、XなどのSNSで共有できる無料メーカーです。">
+  <meta property="og:title" content="人生を変えた映画メーカー">
+  <meta property="og:description" content="好きな映画を選んで公式ポスター入りの1枚の画像にまとめてSNSで共有しよう。">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#0b0c10',
+            surface: '#14161f',
+            surfaceLight: '#1c1f2b',
+            gold: {
+              DEFAULT: '#e5a93c',
+              light: '#f5c86b',
+              dark: '#b88224'
+            },
+            cream: '#f3f1eb',
+            muted: '#9ca3b5'
+          },
+          fontFamily: {
+            sans: ['Inter', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', 'sans-serif'],
+            serif: ['Georgia', 'Hiragino Mincho ProN', 'Yu Mincho', 'serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #0b0c10;
+      color: #f3f1eb;
+      font-family: 'Inter', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .movie-tile {
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .movie-tile:hover {
+      transform: translateY(-2px);
+    }
+    .canvas-shell {
+      background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .spinner {
+      animation: spin 0.9s linear infinite;
+    }
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0c10;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #272b3b;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-gold/30 selection:text-cream">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-40 backdrop-blur-md bg-obsidian/90 border-b border-white/10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gold/15 border border-gold/40 flex items-center justify-center shrink-0 text-gold">
+          <i data-lucide="clapperboard" class="w-4 h-4"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="font-serif font-bold text-sm sm:text-base text-cream truncate">人生を変えた映画メーカー</h1>
+          <p class="text-[11px] text-muted hidden sm:block">映画を選んで公式ポスター入りの1枚の画像にまとめて共有</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="db-mode-pill" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surfaceLight border border-white/10 text-[11px] text-muted">
+          <span id="db-mode-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="db-mode-label">TMDB接続中</span>
+        </span>
+        <span id="header-progress-badge" class="px-2.5 py-1 rounded-full bg-surfaceLight border border-white/10 text-xs font-medium text-gold-light">
+          0 / 9 選択中
+        </span>
+        <button id="btn-header-download" type="button" class="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-lg bg-gold hover:bg-gold-light text-obsidian font-semibold text-xs sm:text-sm transition-colors">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">画像を保存</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left Column: Movie Search & Browse (7 cols) -->
+      <section class="lg:col-span-7 flex flex-col gap-4">
+        <div class="rounded-2xl bg-surface border border-white/10 p-4 sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2.5 mb-4">
+            <h2 class="text-sm sm:text-base font-bold text-cream flex items-center gap-2">
+              <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-gold text-obsidian text-xs font-bold">1</span>
+              <span>映画を選ぶ</span>
+            </h2>
+
+            <div class="inline-flex rounded-xl bg-obsidian p-1 border border-white/10" id="browse-tabs">
+              <button type="button" data-browse-tab="search" class="browse-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors">検索</button>
+              <button type="button" data-browse-tab="top_rated" class="browse-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors">名作</button>
+              <button type="button" data-browse-tab="popular" class="browse-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors">人気</button>
+            </div>
+          </div>
+
+          <!-- Search Bar -->
+          <form id="search-form" class="flex gap-2 mb-3">
+            <div class="relative flex-1">
+              <i data-lucide="search" class="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input id="input-search" type="text" placeholder="映画タイトルを入力して検索（例：インターステラー、千と千尋、タイタニック）" class="w-full pl-10 pr-3 py-2.5 rounded-xl bg-obsidian border border-white/15 text-sm text-cream placeholder:text-muted focus:outline-none focus:border-gold transition-colors">
+            </div>
+            <button id="btn-search-submit" type="submit" class="px-4 py-2.5 rounded-xl bg-gold hover:bg-gold-light text-obsidian font-bold text-xs sm:text-sm shrink-0 transition-colors">
+              検索
+            </button>
+          </form>
+
+          <!-- Quick Chips & Manual Add -->
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div class="flex flex-wrap items-center gap-1.5" id="quick-chips">
+              <span class="text-[11px] text-muted mr-0.5">例:</span>
+              <button type="button" data-q="千と千尋の神隠し" class="px-2 py-0.5 rounded-full bg-obsidian hover:bg-white/10 border border-white/10 text-[11px] text-cream/85 transition-colors">千と千尋</button>
+              <button type="button" data-q="インターステラー" class="px-2 py-0.5 rounded-full bg-obsidian hover:bg-white/10 border border-white/10 text-[11px] text-cream/85 transition-colors">インターステラー</button>
+              <button type="button" data-q="ショーシャンクの空に" class="px-2 py-0.5 rounded-full bg-obsidian hover:bg-white/10 border border-white/10 text-[11px] text-cream/85 transition-colors">ショーシャンク</button>
+              <button type="button" data-q="君の名は。" class="px-2 py-0.5 rounded-full bg-obsidian hover:bg-white/10 border border-white/10 text-[11px] text-cream/85 transition-colors">君の名は。</button>
+              <button type="button" data-q="バック・トゥ・ザ・フューチャー" class="px-2 py-0.5 rounded-full bg-obsidian hover:bg-white/10 border border-white/10 text-[11px] text-cream/85 transition-colors">BTTF</button>
+              <button type="button" data-q="ラ・ラ・ランド" class="px-2 py-0.5 rounded-full bg-obsidian hover:bg-white/10 border border-white/10 text-[11px] text-cream/85 transition-colors">ラ・ラ・ランド</button>
+            </div>
+            <button id="btn-open-custom" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surfaceLight hover:bg-white/10 border border-white/10 text-[11px] text-gold-light transition-colors">
+              <i data-lucide="plus" class="w-3 h-3"></i>
+              <span>手動で追加</span>
+            </button>
+          </div>
+
+          <!-- Status Bar -->
+          <div id="status-bar" class="hidden mb-3 px-3.5 py-2 rounded-xl bg-obsidian border border-white/10 text-xs text-muted flex items-center gap-2">
+            <span id="status-spinner" class="hidden w-3.5 h-3.5 rounded-full border-2 border-gold border-t-transparent spinner"></span>
+            <span id="status-text"></span>
+          </div>
+
+          <!-- Poster Grid -->
+          <div id="results-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 max-h-[620px] overflow-y-auto pr-1"></div>
+
+          <!-- Empty State -->
+          <div id="results-empty" class="hidden py-10 px-4 text-center rounded-xl bg-obsidian/60 border border-dashed border-white/15">
+            <p class="text-sm text-cream font-medium">該当する映画が見つかりませんでした</p>
+            <p class="text-xs text-muted mt-1">別のキーワードで検索するか、手動で追加してください。</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Live Image Preview & Share Studio (5 cols) -->
+      <section class="lg:col-span-5 lg:sticky lg:top-20 flex flex-col gap-4">
+        <div class="rounded-2xl bg-surface border border-white/10 p-4 sm:p-5">
+          <div class="flex items-center justify-between gap-2 mb-3.5">
+            <h2 class="text-sm sm:text-base font-bold text-cream flex items-center gap-2">
+              <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-gold text-obsidian text-xs font-bold">2</span>
+              <span>画像をカスタマイズ＆共有</span>
+            </h2>
+            <button id="btn-clear-all" type="button" class="text-[11px] text-muted hover:text-red-300 transition-colors">選択をクリア</button>
+          </div>
+
+          <!-- Layout & Theme Selectors -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+            <div>
+              <label class="block text-[11px] text-muted mb-1">レイアウト</label>
+              <div class="grid grid-cols-3 gap-1 bg-obsidian p-1 rounded-xl border border-white/10" id="layout-switcher">
+                <button type="button" data-layout="grid9" class="layout-btn py-1.5 rounded-lg text-xs font-semibold transition-colors">3×3 (9本)</button>
+                <button type="button" data-layout="grid4" class="layout-btn py-1.5 rounded-lg text-xs font-semibold transition-colors">2×2 (4本)</button>
+                <button type="button" data-layout="top3" class="layout-btn py-1.5 rounded-lg text-xs font-semibold transition-colors">ベスト3</button>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[11px] text-muted mb-1">画像テーマ</label>
+              <div class="grid grid-cols-4 gap-1 bg-obsidian p-1 rounded-xl border border-white/10" id="theme-switcher">
+                <button type="button" data-theme="gold" class="theme-btn py-1.5 rounded-lg text-[11px] font-semibold transition-colors">ゴールド</button>
+                <button type="button" data-theme="retro" class="theme-btn py-1.5 rounded-lg text-[11px] font-semibold transition-colors">レトロ</button>
+                <button type="button" data-theme="midnight" class="theme-btn py-1.5 rounded-lg text-[11px] font-semibold transition-colors">ネオン</button>
+                <button type="button" data-theme="white" class="theme-btn py-1.5 rounded-lg text-[11px] font-semibold transition-colors">白額装</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Poster Label Toggle -->
+          <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-obsidian/70 border border-white/10 mb-3.5">
+            <label for="toggle-overlay-text" class="text-xs text-cream/90 cursor-pointer select-none">ポスター上にタイトル文字を重ねる</label>
+            <input id="toggle-overlay-text" type="checkbox" class="w-4 h-4 accent-amber-400 cursor-pointer">
+          </div>
+
+          <!-- Live Canvas Preview -->
+          <div class="canvas-shell rounded-xl border border-white/10 p-2.5 flex items-center justify-center mb-3.5">
+            <canvas id="share-canvas" class="max-w-full h-auto rounded-lg shadow-2xl"></canvas>
+          </div>
+
+          <!-- Selected Slots Quick Manager -->
+          <div class="mb-3.5">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[11px] text-muted">選択中スロット（クリックで順番・一言・画像変更）</span>
+              <span id="slot-counter" class="text-[11px] font-medium text-gold-light">0 / 9</span>
+            </div>
+            <div id="selected-slots-list" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- Text Customization Inputs -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-4">
+            <div>
+              <label for="input-card-title" class="block text-[11px] text-muted mb-1">画像のタイトル</label>
+              <input id="input-card-title" type="text" value="人生を変えた映画 9選" class="w-full px-3 py-2 rounded-xl bg-obsidian border border-white/10 text-xs sm:text-sm text-cream focus:outline-none focus:border-gold">
+            </div>
+            <div>
+              <label for="input-user-handle" class="block text-[11px] text-muted mb-1">名前・XアカウントID（任意）</label>
+              <input id="input-user-handle" type="text" placeholder="例：@your_name" class="w-full px-3 py-2 rounded-xl bg-obsidian border border-white/10 text-xs sm:text-sm text-cream placeholder:text-muted/60 focus:outline-none focus:border-gold">
+            </div>
+            <div class="sm:col-span-2">
+              <label for="input-footer-note" class="block text-[11px] text-muted mb-1">ひとことメッセージ（任意）</label>
+              <input id="input-footer-note" type="text" placeholder="例：観終わったあと、少しだけ世界の見え方が変わった作品たち" class="w-full px-3 py-2 rounded-xl bg-obsidian border border-white/10 text-xs sm:text-sm text-cream placeholder:text-muted/60 focus:outline-none focus:border-gold">
+            </div>
+          </div>
+
+          <!-- Export & Share Actions -->
+          <div class="flex flex-col gap-2">
+            <button id="btn-download-png" type="button" class="w-full py-3 rounded-xl bg-gold hover:bg-gold-light text-obsidian font-bold text-sm flex items-center justify-center gap-2 transition-colors shadow-lg shadow-gold/10">
+              <i data-lucide="image-down" class="w-4 h-4"></i>
+              <span>完成画像をダウンロード（PNG）</span>
+            </button>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btn-share-x" type="button" class="py-2.5 px-3 rounded-xl bg-surfaceLight hover:bg-white/10 border border-white/15 text-xs sm:text-sm font-medium text-cream flex items-center justify-center gap-1.5 transition-colors">
+                <i data-lucide="share-2" class="w-4 h-4 text-gold"></i>
+                <span>Xでシェアする</span>
+              </button>
+              <button id="btn-copy-text" type="button" class="py-2.5 px-3 rounded-xl bg-surfaceLight hover:bg-white/10 border border-white/15 text-xs sm:text-sm font-medium text-cream flex items-center justify-center gap-1.5 transition-colors">
+                <i data-lucide="copy" class="w-4 h-4 text-gold"></i>
+                <span>投稿文をコピー</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Footer with required TMDB Attribution -->
+  <footer class="border-t border-white/10 py-6 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted">
+      <div class="flex items-center gap-3">
+        <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center px-2 py-0.5 rounded font-bold tracking-wider text-[11px] bg-[#0d253f] text-[#01b4e4] border border-[#01b4e4]/30 shrink-0">
+          TMDB
+        </a>
+        <span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
+      </div>
+      <span>人生を変えた映画メーカー</span>
+    </div>
+  </footer>
+
+  <!-- Custom Movie Modal -->
+  <div id="modal-custom" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-2xl bg-surface border border-white/15 shadow-2xl p-5 sm:p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-serif text-lg font-bold text-cream">映画を手動で追加</h3>
+        <button id="btn-close-custom" type="button" aria-label="閉じる" class="p-1.5 rounded-lg text-muted hover:text-cream hover:bg-white/10">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form id="custom-movie-form" class="space-y-3.5" novalidate>
+        <div id="custom-error" class="hidden px-3 py-2 rounded-lg bg-red-500/15 border border-red-500/30 text-xs text-red-200"></div>
+
+        <div>
+          <label for="custom-title" class="block text-xs text-cream/90 mb-1">映画タイトル <span class="text-gold">*</span></label>
+          <input id="custom-title" type="text" required placeholder="例：エターナル・サンシャイン" class="w-full px-3 py-2 rounded-xl bg-obsidian border border-white/15 text-sm text-cream focus:outline-none focus:border-gold">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="custom-director" class="block text-xs text-cream/90 mb-1">監督（任意）</label>
+            <input id="custom-director" type="text" placeholder="例：ミシェル・ゴンドリー" class="w-full px-3 py-2 rounded-xl bg-obsidian border border-white/15 text-sm text-cream focus:outline-none focus:border-gold">
+          </div>
+          <div>
+            <label for="custom-year" class="block text-xs text-cream/90 mb-1">公開年（任意）</label>
+            <input id="custom-year" type="number" min="1888" max="2099" placeholder="例：2004" class="w-full px-3 py-2 rounded-xl bg-obsidian border border-white/15 text-sm text-cream focus:outline-none focus:border-gold">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs text-cream/90 mb-1.5">ポスター画像（任意）</label>
+          <div class="flex items-center gap-2.5">
+            <label for="custom-image-file" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surfaceLight hover:bg-white/10 border border-white/15 text-xs text-cream cursor-pointer">
+              <i data-lucide="image-plus" class="w-3.5 h-3.5 text-gold"></i>
+              <span>画像を選ぶ</span>
+            </label>
+            <input id="custom-image-file" type="file" accept="image/*" class="hidden">
+            <span id="custom-image-label" class="text-xs text-muted truncate">未選択</span>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-white/10 flex items-center justify-end gap-2">
+          <button id="btn-cancel-custom" type="button" class="px-3.5 py-2 rounded-xl bg-surfaceLight hover:bg-white/10 text-xs text-cream">キャンセル</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-gold hover:bg-gold-light text-obsidian font-semibold text-xs">追加して選択する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Slot Edit Modal -->
+  <div id="modal-slot" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-2xl bg-surface border border-white/15 shadow-2xl p-5 sm:p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="slot-modal-heading" class="font-serif text-lg font-bold text-cream truncate pr-2">スロット設定</h3>
+        <button id="btn-close-slot" type="button" aria-label="閉じる" class="p-1.5 rounded-lg text-muted hover:text-cream hover:bg-white/10">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label for="slot-note-input" class="block text-xs text-cream/90 mb-1">一言コメント（2×2・ベスト3で画像に表示）</label>
+          <input id="slot-note-input" type="text" maxlength="40" placeholder="例：迷ったときに何度も背中を押された一本" class="w-full px-3 py-2 rounded-xl bg-obsidian border border-white/15 text-sm text-cream focus:outline-none focus:border-gold">
+        </div>
+
+        <div>
+          <label class="block text-xs text-cream/90 mb-1.5">このカードの画像を差し替える（任意）</label>
+          <div class="flex items-center gap-2">
+            <label for="slot-image-file" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surfaceLight hover:bg-white/10 border border-white/15 text-xs text-cream cursor-pointer">
+              <i data-lucide="image-plus" class="w-3.5 h-3.5 text-gold"></i>
+              <span>手持ち画像を設定</span>
+            </label>
+            <input id="slot-image-file" type="file" accept="image/*" class="hidden">
+            <button id="btn-slot-clear-img" type="button" class="px-2.5 py-2 rounded-lg bg-surfaceLight hover:bg-white/10 text-xs text-muted hover:text-cream">元に戻す</button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-3 border-t border-white/10">
+          <div class="flex items-center gap-1.5">
+            <button id="btn-slot-left" type="button" class="px-2.5 py-1.5 rounded-lg bg-surfaceLight hover:bg-white/10 border border-white/10 text-xs text-cream">← 前へ</button>
+            <button id="btn-slot-right" type="button" class="px-2.5 py-1.5 rounded-lg bg-surfaceLight hover:bg-white/10 border border-white/10 text-xs text-cream">次へ →</button>
+          </div>
+          <button id="btn-slot-remove" type="button" class="px-3 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-xs text-red-300">選択から外す</button>
+        </div>
+
+        <div class="flex justify-end">
+          <button id="btn-slot-save" type="button" class="px-4 py-2 rounded-xl bg-gold hover:bg-gold-light text-obsidian font-semibold text-xs">完了</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl bg-surfaceLight border border-gold/40 text-cream text-xs sm:text-sm shadow-2xl flex items-center gap-2">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-gold shrink-0"></i>
+    <span id="toast-message"></span>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'life_changing_cinema_public_v1';
+
+      const THEMES = {
+        gold:     { bg: '#0c0d12', bgGrad: '#161822', border: 'rgba(229, 169, 60, 0.45)', accent: '#e5a93c', text: '#f5f2eb', subtext: '#9ca3b5', slotBg: '#161822', slotBorder: 'rgba(255,255,255,0.14)', badgeBg: '#e5a93c', badgeText: '#0c0d12' },
+        retro:    { bg: '#f2eadc', bgGrad: '#e8dcc6', border: 'rgba(120, 82, 42, 0.35)', accent: '#a65d2a', text: '#261c14', subtext: '#6e5a48', slotBg: '#e4d7c1', slotBorder: 'rgba(120, 82, 42, 0.28)', badgeBg: '#261c14', badgeText: '#f5ebd6' },
+        midnight: { bg: '#080b1a', bgGrad: '#141938', border: 'rgba(99, 179, 237, 0.4)',  accent: '#63b3ed', text: '#f0f6ff', subtext: '#94a3b8', slotBg: '#111630', slotBorder: 'rgba(99, 179, 237, 0.25)', badgeBg: '#63b3ed', badgeText: '#080b1a' },
+        white:    { bg: '#fafaf9', bgGrad: '#f1f0ec', border: 'rgba(24, 24, 27, 0.16)',  accent: '#18181b', text: '#18181b', subtext: '#71717a', slotBg: '#e7e5e0', slotBorder: 'rgba(24, 24, 27, 0.16)',  badgeBg: '#18181b', badgeText: '#ffffff' }
+      };
+
+      const LAYOUT_CONFIG = {
+        grid9: { max: 9, cols: 3, rows: 3, width: 1200, height: 1720, defaultTitle: '人生を変えた映画 9選' },
+        grid4: { max: 4, cols: 2, rows: 2, width: 1200, height: 1680, defaultTitle: '人生を変えた映画 4選' },
+        top3:  { max: 3, cols: 3, rows: 1, width: 1200, height: 740,  defaultTitle: '人生を変えた映画 ベスト3' }
+      };
+
+      const state = {
+        useServerApi: true,
+        browseTab: 'top_rated',
+        movieCache: {},
+        results: [],
+        selected: [],
+        layout: 'grid9',
+        theme: 'gold',
+        overlayText: false,
+        cardTitle: '人生を変えた映画 9選',
+        titleTouched: false,
+        userHandle: '',
+        footerNote: '',
+        customDraftImage: '',
+        editingSlotIndex: null
+      };
+
+      const imgCache = new Map();
+      let toastTimer = null;
+
+      function loadImageSafe(src) {
+        if (!src) return Promise.resolve(null);
+        if (imgCache.has(src)) return Promise.resolve(imgCache.get(src));
+        return new Promise((resolve) => {
+          const img = new Image();
+          if (!src.startsWith('data:') && !src.startsWith('/')) {
+            img.crossOrigin = 'anonymous';
+          }
+          img.onload = () => {
+            imgCache.set(src, img);
+            resolve(img);
+          };
+          img.onerror = () => resolve(null);
+          img.src = src;
+        });
+      }
+
+      function saveState() {
+        try {
+          const selectedMovies = {};
+          state.selected.forEach(s => {
+            if (state.movieCache[s.movieId]) selectedMovies[s.movieId] = state.movieCache[s.movieId];
+          });
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            selected: state.selected,
+            selectedMovies,
+            layout: state.layout,
+            theme: state.theme,
+            overlayText: state.overlayText,
+            cardTitle: state.cardTitle,
+            titleTouched: state.titleTouched,
+            userHandle: state.userHandle,
+            footerNote: state.footerNote
+          }));
+        } catch (err) {
+          // Ignore storage error
+        }
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const p = JSON.parse(raw);
+          if (!p || typeof p !== 'object') return;
+          if (p.selectedMovies && typeof p.selectedMovies === 'object') {
+            Object.assign(state.movieCache, p.selectedMovies);
+          }
+          if (Array.isArray(p.selected)) state.selected = p.selected;
+          if (p.layout && LAYOUT_CONFIG[p.layout]) state.layout = p.layout;
+          if (p.theme && THEMES[p.theme]) state.theme = p.theme;
+          if (typeof p.overlayText === 'boolean') state.overlayText = p.overlayText;
+          if (typeof p.cardTitle === 'string') state.cardTitle = p.cardTitle;
+          if (typeof p.titleTouched === 'boolean') state.titleTouched = p.titleTouched;
+          if (typeof p.userHandle === 'string') state.userHandle = p.userHandle;
+          if (typeof p.footerNote === 'string') state.footerNote = p.footerNote;
+        } catch (err) {
+          // Ignore storage error
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        document.getElementById('toast-message').textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+      }
+
+      function setStatus(text, loading) {
+        const bar = document.getElementById('status-bar');
+        const sp = document.getElementById('status-spinner');
+        const txt = document.getElementById('status-text');
+        if (!text) {
+          bar.classList.add('hidden');
+          return;
+        }
+        bar.classList.remove('hidden');
+        sp.classList.toggle('hidden', !loading);
+        txt.textContent = text;
+      }
+
+      function getMaxSlots() {
+        return LAYOUT_CONFIG[state.layout].max;
+      }
+
+      // ---- Backend Proxy API (/api/search & /api/poster) with automatic Apple iTunes fallback ----
+      async function fetchMoviesFromServer(mode, query) {
+        const params = new URLSearchParams({ mode });
+        if (query) params.set('q', query);
+        const res = await fetch(`/api/search?${params.toString()}`);
+        if (!res.ok) throw new Error('API_HTTP_' + res.status);
+        const data = await res.json();
+        if (!data || !Array.isArray(data.results)) throw new Error('INVALID_RESPONSE');
+        return data.results.map(m => ({
+          id: 'tmdb-' + m.id,
+          title: m.title,
+          originalTitle: m.originalTitle || '',
+          director: '',
+          year: m.year || '',
+          posterUrl: m.posterPath ? `/api/poster?path=${encodeURIComponent(m.posterPath)}` : ''
+        }));
+      }
+
+      async function fetchMoviesFallbackItunes(query) {
+        const term = query || '名作';
+        const url = `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&country=jp&media=movie&lang=ja_jp&limit=24`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('ITUNES_HTTP_' + res.status);
+        const data = await res.json();
+        return (data.results || []).map(item => ({
+          id: 'itunes-' + item.trackId,
+          title: item.trackName || item.collectionName || '無題',
+          originalTitle: '',
+          director: item.artistName || '',
+          year: item.releaseDate ? item.releaseDate.slice(0, 4) : '',
+          posterUrl: item.artworkUrl100 ? item.artworkUrl100.replace(/100x100bb/i, '600x900bb') : ''
+        }));
+      }
+
+      async function loadMovieList(mode, query) {
+        const label = mode === 'search' ? `「${query}」を検索中...` : (mode === 'popular' ? '人気作品を読み込み中...' : '名作ランキングを読み込み中...');
+        setStatus(label, true);
+        try {
+          const items = await fetchMoviesFromServer(mode, query);
+          state.useServerApi = true;
+          document.getElementById('db-mode-label').textContent = 'TMDB接続中';
+          document.getElementById('db-mode-dot').className = 'w-2 h-2 rounded-full bg-emerald-400';
+          items.forEach(m => { state.movieCache[m.id] = m; });
+          state.results = items;
+          setStatus(items.length > 0 ? `${items.length}件表示中（クリックして選択）` : '', false);
+          renderResults();
+        } catch (err) {
+          // Local / preview fallback without backend
+          state.useServerApi = false;
+          document.getElementById('db-mode-label').textContent = 'Apple DB（簡易モード）';
+          document.getElementById('db-mode-dot').className = 'w-2 h-2 rounded-full bg-amber-400';
+          try {
+            const fallbackQ = mode === 'search' ? query : (mode === 'popular' ? '2024' : 'ショーシャンク');
+            const items = await fetchMoviesFallbackItunes(fallbackQ);
+            items.forEach(m => { state.movieCache[m.id] = m; });
+            state.results = items;
+            setStatus(`サーバー未接続のためApple映画DBで表示中（${items.length}件）`, false);
+            renderResults();
+          } catch (err2) {
+            state.results = [];
+            setStatus('映画データベースに接続できませんでした。手動追加をご利用ください。', false);
+            renderResults();
+          }
+        }
+      }
+
+      // ---- UI Rendering ----
+      function renderBrowseTabs() {
+        document.querySelectorAll('#browse-tabs .browse-tab-btn').forEach(btn => {
+          const active = btn.getAttribute('data-browse-tab') === state.browseTab;
+          btn.className = `browse-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+            active ? 'bg-gold text-obsidian' : 'text-muted hover:text-cream'
+          }`;
+        });
+      }
+
+      function renderResults() {
+        const grid = document.getElementById('results-grid');
+        const empty = document.getElementById('results-empty');
+        if (state.results.length === 0) {
+          grid.innerHTML = '';
+          empty.classList.remove('hidden');
+          return;
+        }
+        empty.classList.add('hidden');
+        const activeSelected = state.selected.slice(0, getMaxSlots());
+        grid.innerHTML = state.results.map(m => {
+          const selIdx = activeSelected.findIndex(s => s.movieId === m.id);
+          const isSelected = selIdx !== -1;
+          return `
+            <button type="button" data-pick-id="${escapeHtml(m.id)}"
+              class="movie-tile group relative text-left rounded-xl overflow-hidden border aspect-[2/3] flex flex-col justify-end bg-surfaceLight ${
+                isSelected ? 'border-gold ring-2 ring-gold/55 shadow-lg shadow-gold/15' : 'border-white/10 hover:border-white/35'
+              }">
+              ${m.posterUrl
+                ? `<img src="${escapeHtml(m.posterUrl)}" alt="${escapeHtml(m.title)}" loading="lazy" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">`
+                : `<div class="absolute inset-0 bg-gradient-to-br from-slate-800 to-slate-950"></div>`
+              }
+              <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-black/30"></div>
+              <div class="absolute top-2 left-2 right-2 flex items-start justify-between gap-1">
+                ${m.year ? `<span class="px-1.5 py-0.5 rounded bg-black/65 backdrop-blur-sm text-[10px] text-cream/90">${escapeHtml(m.year)}</span>` : '<span></span>'}
+                ${isSelected
+                  ? `<span class="px-2 py-0.5 rounded-full bg-gold text-obsidian font-bold text-[11px] shadow">#${selIdx + 1}</span>`
+                  : `<span class="w-5 h-5 rounded-full bg-black/55 border border-white/25 flex items-center justify-center text-white/80 text-xs">＋</span>`
+                }
+              </div>
+              <div class="relative p-2.5">
+                <div class="font-serif font-bold text-xs text-cream leading-snug line-clamp-2 drop-shadow">${escapeHtml(m.title)}</div>
+              </div>
+            </button>
+          `;
+        }).join('');
+      }
+
+      function renderControlsState() {
+        const cfg = LAYOUT_CONFIG[state.layout];
+        const activeCount = Math.min(state.selected.length, cfg.max);
+        document.getElementById('header-progress-badge').textContent = `${activeCount} / ${cfg.max} 選択中`;
+        document.getElementById('slot-counter').textContent = `${activeCount} / ${cfg.max}`;
+
+        document.querySelectorAll('#layout-switcher .layout-btn').forEach(btn => {
+          const active = btn.getAttribute('data-layout') === state.layout;
+          btn.className = `layout-btn py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+            active ? 'bg-gold text-obsidian' : 'text-muted hover:text-cream'
+          }`;
+        });
+        document.querySelectorAll('#theme-switcher .theme-btn').forEach(btn => {
+          const active = btn.getAttribute('data-theme') === state.theme;
+          btn.className = `theme-btn py-1.5 rounded-lg text-[11px] font-semibold transition-colors ${
+            active ? 'bg-gold text-obsidian' : 'text-muted hover:text-cream'
+          }`;
+        });
+
+        const slotsWrap = document.getElementById('selected-slots-list');
+        const visibleSlots = state.selected.slice(0, cfg.max);
+        if (visibleSlots.length === 0) {
+          slotsWrap.innerHTML = '<span class="text-xs text-muted">左側から映画を選ぶとここに並びます</span>';
+        } else {
+          slotsWrap.innerHTML = visibleSlots.map((slot, idx) => {
+            const m = state.movieCache[slot.movieId];
+            if (!m) return '';
+            return `
+              <button type="button" data-slot-index="${idx}"
+                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surfaceLight hover:bg-white/10 border border-white/10 text-xs text-cream transition-colors max-w-[170px]">
+                <span class="text-gold font-bold">#${idx + 1}</span>
+                <span class="truncate">${escapeHtml(m.title)}</span>
+                <i data-lucide="sliders-horizontal" class="w-3 h-3 text-muted shrink-0"></i>
+              </button>
+            `;
+          }).join('');
+        }
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      // ---- Canvas Rendering ----
+      function drawRoundedRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      function wrapJapaneseText(ctx, text, maxWidth, maxLines) {
+        const chars = Array.from(String(text || ''));
+        const lines = [];
+        let current = '';
+        for (let i = 0; i < chars.length; i++) {
+          const test = current + chars[i];
+          if (ctx.measureText(test).width > maxWidth && current.length > 0) {
+            lines.push(current);
+            current = chars[i];
+            if (lines.length === maxLines - 1) {
+              let rest = current + chars.slice(i + 1).join('');
+              while (ctx.measureText(rest).width > maxWidth && rest.length > 1) rest = rest.slice(0, -1);
+              if (rest.length < (current + chars.slice(i + 1).join('')).length) rest = rest.slice(0, -1) + '…';
+              lines.push(rest);
+              return lines;
+            }
+          } else {
+            current = test;
+          }
+        }
+        if (current) lines.push(current);
+        return lines;
+      }
+
+      async function renderCanvas() {
+        const canvas = document.getElementById('share-canvas');
+        const ctx = canvas.getContext('2d');
+        const cfg = LAYOUT_CONFIG[state.layout];
+        const th = THEMES[state.theme];
+
+        canvas.width = cfg.width;
+        canvas.height = cfg.height;
+
+        const visibleSlots = state.selected.slice(0, cfg.max);
+        const loadedImgs = await Promise.all(visibleSlots.map(slot => {
+          const m = state.movieCache[slot.movieId];
+          const src = slot.customImage || (m && m.posterUrl) || '';
+          return loadImageSafe(src);
+        }));
+
+        const bgGrad = ctx.createLinearGradient(0, 0, 0, cfg.height);
+        bgGrad.addColorStop(0, th.bg);
+        bgGrad.addColorStop(1, th.bgGrad);
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, cfg.width, cfg.height);
+
+        ctx.strokeStyle = th.border;
+        ctx.lineWidth = 2;
+        drawRoundedRect(ctx, 24, 24, cfg.width - 48, cfg.height - 48, 22);
+        ctx.stroke();
+
+        const isTop3 = state.layout === 'top3';
+        const padX = 56;
+        const headerTop = isTop3 ? 52 : 66;
+
+        ctx.fillStyle = th.accent;
+        ctx.font = '600 18px Inter, "Hiragino Kaku Gothic ProN", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('MY LIFE-CHANGING CINEMA', padX, headerTop);
+
+        if (state.userHandle.trim()) {
+          ctx.fillStyle = th.subtext;
+          ctx.font = '500 20px Inter, "Hiragino Kaku Gothic ProN", sans-serif';
+          ctx.textAlign = 'right';
+          ctx.fillText(`by ${state.userHandle.trim()}`, cfg.width - padX, headerTop);
+        }
+
+        ctx.fillStyle = th.text;
+        ctx.textAlign = 'left';
+        ctx.font = isTop3
+          ? '700 40px Georgia, "Hiragino Mincho ProN", "Yu Mincho", serif'
+          : '700 48px Georgia, "Hiragino Mincho ProN", "Yu Mincho", serif';
+        ctx.fillText(state.cardTitle.trim() || cfg.defaultTitle, padX, headerTop + (isTop3 ? 48 : 58), cfg.width - padX * 2);
+
+        const gridTop = isTop3 ? 132 : 160;
+        ctx.fillStyle = th.border;
+        ctx.fillRect(padX, gridTop - 18, cfg.width - padX * 2, 1.5);
+
+        const footerHeight = isTop3 ? 68 : 88;
+        const gridHeight = cfg.height - gridTop - footerHeight;
+        const gridWidth = cfg.width - padX * 2;
+        const gap = isTop3 ? 24 : (state.layout === 'grid4' ? 26 : 18);
+        const cellW = (gridWidth - gap * (cfg.cols - 1)) / cfg.cols;
+        const cellH = (gridHeight - gap * (cfg.rows - 1)) / cfg.rows;
+
+        for (let i = 0; i < cfg.max; i++) {
+          const col = i % cfg.cols;
+          const row = Math.floor(i / cfg.cols);
+          const cx = padX + col * (cellW + gap);
+          const cy = gridTop + row * (cellH + gap);
+
+          const slot = visibleSlots[i];
+          const movie = slot ? state.movieCache[slot.movieId] : null;
+          const img = loadedImgs[i] || null;
+
+          ctx.save();
+          drawRoundedRect(ctx, cx, cy, cellW, cellH, 14);
+          ctx.clip();
+
+          if (!movie) {
+            ctx.fillStyle = th.slotBg;
+            ctx.fillRect(cx, cy, cellW, cellH);
+            ctx.strokeStyle = th.slotBorder;
+            ctx.lineWidth = 2;
+            ctx.setLineDash([8, 8]);
+            drawRoundedRect(ctx, cx + 2, cy + 2, cellW - 4, cellH - 4, 13);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            ctx.fillStyle = th.subtext;
+            ctx.textAlign = 'center';
+            ctx.font = '600 22px Inter, sans-serif';
+            ctx.fillText(`#${String(i + 1).padStart(2, '0')}`, cx + cellW / 2, cy + cellH / 2 - 8);
+            ctx.font = '400 15px Inter, "Hiragino Kaku Gothic ProN", sans-serif';
+            ctx.fillText('映画を選択してください', cx + cellW / 2, cy + cellH / 2 + 22);
+          } else {
+            if (img) {
+              const imgRatio = img.width / img.height;
+              const boxRatio = cellW / cellH;
+              let dw = cellW, dh = cellH, dx = cx, dy = cy;
+              if (imgRatio > boxRatio) {
+                dh = cellH;
+                dw = cellH * imgRatio;
+                dx = cx - (dw - cellW) / 2;
+              } else {
+                dw = cellW;
+                dh = cellW / imgRatio;
+                dy = cy - (dh - cellH) / 2;
+              }
+              ctx.drawImage(img, dx, dy, dw, dh);
+            } else {
+              const g = ctx.createLinearGradient(cx, cy, cx + cellW, cy + cellH);
+              g.addColorStop(0, '#162033');
+              g.addColorStop(1, '#2b3d59');
+              ctx.fillStyle = g;
+              ctx.fillRect(cx, cy, cellW, cellH);
+            }
+
+            const showTextOverlay = state.overlayText || !img;
+            if (showTextOverlay) {
+              const scrim = ctx.createLinearGradient(cx, cy, cx, cy + cellH);
+              scrim.addColorStop(0, 'rgba(8, 10, 16, 0.2)');
+              scrim.addColorStop(0.55, 'rgba(8, 10, 16, 0.25)');
+              scrim.addColorStop(1, 'rgba(8, 10, 16, 0.93)');
+              ctx.fillStyle = scrim;
+              ctx.fillRect(cx, cy, cellW, cellH);
+            } else if ((state.layout === 'grid4' || state.layout === 'top3') && slot.note && slot.note.trim()) {
+              const scrim = ctx.createLinearGradient(cx, cy + cellH * 0.72, cx, cy + cellH);
+              scrim.addColorStop(0, 'rgba(8, 10, 16, 0)');
+              scrim.addColorStop(1, 'rgba(8, 10, 16, 0.88)');
+              ctx.fillStyle = scrim;
+              ctx.fillRect(cx, cy + cellH * 0.72, cellW, cellH * 0.28);
+            }
+
+            // Rank Badge
+            const badgeText = String(i + 1).padStart(2, '0');
+            ctx.fillStyle = th.badgeBg;
+            drawRoundedRect(ctx, cx + 14, cy + 14, 42, 26, 7);
+            ctx.fill();
+            ctx.fillStyle = th.badgeText;
+            ctx.textAlign = 'center';
+            ctx.font = '700 14px Inter, sans-serif';
+            ctx.fillText(badgeText, cx + 35, cy + 32);
+
+            const innerPad = state.layout === 'grid9' ? 16 : 22;
+            const textMaxW = cellW - innerPad * 2;
+            let bottomY = cy + cellH - innerPad;
+
+            const hasNote = (state.layout === 'grid4' || state.layout === 'top3') && slot.note && slot.note.trim();
+            if (hasNote) {
+              ctx.font = '500 16px Inter, "Hiragino Kaku Gothic ProN", sans-serif';
+              const noteLines = wrapJapaneseText(ctx, `「${slot.note.trim()}」`, textMaxW, 2);
+              ctx.fillStyle = '#f5c86b';
+              ctx.textAlign = 'left';
+              for (let n = noteLines.length - 1; n >= 0; n--) {
+                ctx.fillText(noteLines[n], cx + innerPad, bottomY);
+                bottomY -= 22;
+              }
+              bottomY -= 6;
+            }
+
+            if (showTextOverlay) {
+              if (movie.year) {
+                ctx.font = state.layout === 'grid9' ? '400 13px Inter, sans-serif' : '400 16px Inter, sans-serif';
+                ctx.fillStyle = 'rgba(243, 241, 235, 0.8)';
+                ctx.textAlign = 'left';
+                ctx.fillText(String(movie.year), cx + innerPad, bottomY, textMaxW);
+                bottomY -= (state.layout === 'grid9' ? 24 : 30);
+              }
+              const titleSize = state.layout === 'grid9' ? 22 : (state.layout === 'grid4' ? 30 : 24);
+              ctx.fillStyle = '#ffffff';
+              ctx.font = `700 ${titleSize}px Georgia, "Hiragino Mincho ProN", "Yu Mincho", serif`;
+              const titleLines = wrapJapaneseText(ctx, movie.title, textMaxW, 2);
+              for (let t = titleLines.length - 1; t >= 0; t--) {
+                ctx.fillText(titleLines[t], cx + innerPad, bottomY);
+                bottomY -= (titleSize + 6);
+              }
+            }
+          }
+          ctx.restore();
+
+          if (movie) {
+            ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+            ctx.lineWidth = 1.5;
+            drawRoundedRect(ctx, cx, cy, cellW, cellH, 14);
+            ctx.stroke();
+          }
+        }
+
+        const footerY = cfg.height - (isTop3 ? 34 : 42);
+        ctx.fillStyle = th.subtext;
+        ctx.textAlign = 'left';
+        ctx.font = '400 18px Inter, "Hiragino Kaku Gothic ProN", sans-serif';
+        ctx.fillText(state.footerNote.trim() || '観終わったあと、少しだけ世界の見え方が変わった作品たち', padX, footerY, cfg.width - padX * 2 - 220);
+
+        ctx.fillStyle = th.accent;
+        ctx.textAlign = 'right';
+        ctx.font = '600 18px Inter, "Hiragino Kaku Gothic ProN", sans-serif';
+        ctx.fillText('#人生を変えた映画', cfg.width - padX, footerY);
+      }
+
+      function renderAll() {
+        renderBrowseTabs();
+        renderResults();
+        renderControlsState();
+        renderCanvas();
+      }
+
+      function togglePickMovie(movieId) {
+        const max = getMaxSlots();
+        const existingIdx = state.selected.findIndex(s => s.movieId === movieId);
+        if (existingIdx !== -1 && existingIdx < max) {
+          state.selected.splice(existingIdx, 1);
+        } else {
+          if (existingIdx !== -1) state.selected.splice(existingIdx, 1);
+          if (state.selected.length >= max) {
+            showToast(`最大${max}本まで選択できます`);
+            return;
+          }
+          state.selected.push({ movieId, note: '', customImage: '' });
+        }
+        saveState();
+        renderAll();
+      }
+
+      function buildShareText() {
+        const max = getMaxSlots();
+        const visible = state.selected.slice(0, max).map(s => state.movieCache[s.movieId]).filter(Boolean);
+        const title = state.cardTitle.trim() || LAYOUT_CONFIG[state.layout].defaultTitle;
+        if (visible.length === 0) return `${title}\n#人生を変えた映画 #映画好きと繋がりたい`;
+        const lines = visible.map((m, i) => `${i + 1}. 『${m.title}』`).join('\n');
+        return `${title}\n\n${lines}\n\n#人生を変えた映画 #映画好きと繋がりたい`;
+      }
+
+      function copyShareText() {
+        const text = buildShareText();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast('投稿用テキストをコピーしました')).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('投稿用テキストをコピーしました');
+        } catch (err) {
+          showToast('コピーできませんでした');
+        }
+        document.body.removeChild(ta);
+      }
+
+      function downloadCanvasPng() {
+        const canvas = document.getElementById('share-canvas');
+        try {
+          const url = canvas.toDataURL('image/png');
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `my-life-changing-movies-${state.layout}.png`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          showToast('PNG画像をダウンロードしました！');
+        } catch (err) {
+          showToast('画像の書き出しに失敗しました');
+        }
+      }
+
+      function shareToX() {
+        const text = encodeURIComponent(buildShareText());
+        window.open(`https://twitter.com/intent/tweet?text=${text}`, '_blank', 'noopener,noreferrer');
+        showToast('Xの投稿画面を開きました（保存した画像を添付してください）');
+      }
+
+      function resizeUploadedImage(file, callback) {
+        if (!file || !file.type.startsWith('image/')) {
+          showToast('画像ファイルを選択してください');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxW = 720;
+            const scale = img.width > maxW ? maxW / img.width : 1;
+            const c = document.createElement('canvas');
+            c.width = Math.round(img.width * scale);
+            c.height = Math.round(img.height * scale);
+            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+            callback(c.toDataURL('image/jpeg', 0.85));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      // Modals
+      function openCustomModal(prefill) {
+        document.getElementById('custom-error').classList.add('hidden');
+        document.getElementById('custom-title').value = prefill || '';
+        document.getElementById('custom-director').value = '';
+        document.getElementById('custom-year').value = '';
+        document.getElementById('custom-image-file').value = '';
+        document.getElementById('custom-image-label').textContent = '未選択';
+        state.customDraftImage = '';
+        document.getElementById('modal-custom').classList.remove('hidden');
+        document.getElementById('custom-title').focus();
+      }
+      function closeCustomModal() {
+        document.getElementById('modal-custom').classList.add('hidden');
+      }
+
+      function openSlotModal(idx) {
+        const slot = state.selected[idx];
+        if (!slot) return;
+        const m = state.movieCache[slot.movieId];
+        if (!m) return;
+        state.editingSlotIndex = idx;
+        document.getElementById('slot-modal-heading').textContent = `#${idx + 1} 『${m.title}』`;
+        document.getElementById('slot-note-input').value = slot.note || '';
+        document.getElementById('slot-image-file').value = '';
+        document.getElementById('btn-slot-left').disabled = idx === 0;
+        document.getElementById('btn-slot-right').disabled = idx >= Math.min(state.selected.length, getMaxSlots()) - 1;
+        document.getElementById('modal-slot').classList.remove('hidden');
+      }
+      function closeSlotModal() {
+        document.getElementById('modal-slot').classList.add('hidden');
+        state.editingSlotIndex = null;
+      }
+
+      // Event wiring
+      document.getElementById('browse-tabs').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-browse-tab]');
+        if (!btn) return;
+        state.browseTab = btn.getAttribute('data-browse-tab');
+        renderBrowseTabs();
+        if (state.browseTab === 'popular' || state.browseTab === 'top_rated') {
+          loadMovieList(state.browseTab, '');
+        } else {
+          document.getElementById('input-search').focus();
+        }
+      });
+
+      document.getElementById('search-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const q = document.getElementById('input-search').value.trim();
+        if (!q) {
+          showToast('映画タイトルを入力してください');
+          return;
+        }
+        state.browseTab = 'search';
+        renderBrowseTabs();
+        loadMovieList('search', q);
+      });
+
+      document.getElementById('quick-chips').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-q]');
+        if (!btn) return;
+        const q = btn.getAttribute('data-q');
+        document.getElementById('input-search').value = q;
+        state.browseTab = 'search';
+        renderBrowseTabs();
+        loadMovieList('search', q);
+      });
+
+      document.getElementById('results-grid').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-pick-id]');
+        if (!btn) return;
+        togglePickMovie(btn.getAttribute('data-pick-id'));
+      });
+
+      document.getElementById('btn-clear-all').addEventListener('click', () => {
+        state.selected = [];
+        saveState();
+        renderAll();
+        showToast('選択をクリアしました');
+      });
+
+      document.getElementById('layout-switcher').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-layout]');
+        if (!btn) return;
+        const nextLayout = btn.getAttribute('data-layout');
+        if (!LAYOUT_CONFIG[nextLayout]) return;
+        state.layout = nextLayout;
+        if (!state.titleTouched) {
+          state.cardTitle = LAYOUT_CONFIG[nextLayout].defaultTitle;
+          document.getElementById('input-card-title').value = state.cardTitle;
+        }
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('theme-switcher').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-theme]');
+        if (!btn) return;
+        state.theme = btn.getAttribute('data-theme');
+        saveState();
+        renderControlsState();
+        renderCanvas();
+      });
+
+      document.getElementById('toggle-overlay-text').addEventListener('change', (e) => {
+        state.overlayText = e.target.checked;
+        saveState();
+        renderCanvas();
+      });
+
+      document.getElementById('input-card-title').addEventListener('input', (e) => {
+        state.cardTitle = e.target.value;
+        state.titleTouched = true;
+        saveState();
+        renderCanvas();
+      });
+      document.getElementById('input-user-handle').addEventListener('input', (e) => {
+        state.userHandle = e.target.value;
+        saveState();
+        renderCanvas();
+      });
+      document.getElementById('input-footer-note').addEventListener('input', (e) => {
+        state.footerNote = e.target.value;
+        saveState();
+        renderCanvas();
+      });
+
+      document.getElementById('selected-slots-list').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-slot-index]');
+        if (!btn) return;
+        openSlotModal(Number(btn.getAttribute('data-slot-index')));
+      });
+
+      document.getElementById('btn-open-custom').addEventListener('click', () => openCustomModal(document.getElementById('input-search').value.trim()));
+      document.getElementById('btn-close-custom').addEventListener('click', closeCustomModal);
+      document.getElementById('btn-cancel-custom').addEventListener('click', closeCustomModal);
+      document.getElementById('modal-custom').addEventListener('click', (e) => {
+        if (e.target.id === 'modal-custom') closeCustomModal();
+      });
+      document.getElementById('custom-image-file').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        resizeUploadedImage(file, (dataUrl) => {
+          state.customDraftImage = dataUrl;
+          document.getElementById('custom-image-label').textContent = file.name;
+        });
+      });
+      document.getElementById('custom-movie-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const title = document.getElementById('custom-title').value.trim();
+        const err = document.getElementById('custom-error');
+        if (!title) {
+          err.textContent = '映画タイトルを入力してください。';
+          err.classList.remove('hidden');
+          return;
+        }
+        const m = {
+          id: 'custom-' + Date.now(),
+          title,
+          originalTitle: '',
+          director: document.getElementById('custom-director').value.trim(),
+          year: document.getElementById('custom-year').value.trim(),
+          posterUrl: state.customDraftImage || ''
+        };
+        state.movieCache[m.id] = m;
+        state.results.unshift(m);
+        if (state.selected.length < getMaxSlots()) {
+          state.selected.push({ movieId: m.id, note: '', customImage: '' });
+        }
+        saveState();
+        closeCustomModal();
+        renderAll();
+        showToast(`『${title}』を追加しました`);
+      });
+
+      document.getElementById('btn-close-slot').addEventListener('click', closeSlotModal);
+      document.getElementById('modal-slot').addEventListener('click', (e) => {
+        if (e.target.id === 'modal-slot') closeSlotModal();
+      });
+      document.getElementById('btn-slot-save').addEventListener('click', () => {
+        const idx = state.editingSlotIndex;
+        if (idx !== null && state.selected[idx]) {
+          state.selected[idx].note = document.getElementById('slot-note-input').value.trim();
+          saveState();
+          renderCanvas();
+        }
+        closeSlotModal();
+      });
+      document.getElementById('slot-image-file').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        const idx = state.editingSlotIndex;
+        if (!file || idx === null || !state.selected[idx]) return;
+        resizeUploadedImage(file, (dataUrl) => {
+          state.selected[idx].customImage = dataUrl;
+          saveState();
+          renderCanvas();
+          showToast('カード画像を更新しました');
+        });
+      });
+      document.getElementById('btn-slot-clear-img').addEventListener('click', () => {
+        const idx = state.editingSlotIndex;
+        if (idx !== null && state.selected[idx]) {
+          state.selected[idx].customImage = '';
+          saveState();
+          renderCanvas();
+          showToast('元のポスターに戻しました');
+        }
+      });
+      document.getElementById('btn-slot-left').addEventListener('click', () => {
+        const idx = state.editingSlotIndex;
+        if (idx === null || idx <= 0) return;
+        const tmp = state.selected[idx];
+        state.selected[idx] = state.selected[idx - 1];
+        state.selected[idx - 1] = tmp;
+        state.editingSlotIndex = idx - 1;
+        saveState();
+        renderAll();
+        openSlotModal(idx - 1);
+      });
+      document.getElementById('btn-slot-right').addEventListener('click', () => {
+        const idx = state.editingSlotIndex;
+        const limit = Math.min(state.selected.length, getMaxSlots()) - 1;
+        if (idx === null || idx >= limit) return;
+        const tmp = state.selected[idx];
+        state.selected[idx] = state.selected[idx + 1];
+        state.selected[idx + 1] = tmp;
+        state.editingSlotIndex = idx + 1;
+        saveState();
+        renderAll();
+        openSlotModal(idx + 1);
+      });
+      document.getElementById('btn-slot-remove').addEventListener('click', () => {
+        const idx = state.editingSlotIndex;
+        if (idx === null) return;
+        state.selected.splice(idx, 1);
+        saveState();
+        closeSlotModal();
+        renderAll();
+      });
+
+      document.getElementById('btn-download-png').addEventListener('click', downloadCanvasPng);
+      document.getElementById('btn-header-download').addEventListener('click', downloadCanvasPng);
+      document.getElementById('btn-share-x').addEventListener('click', shareToX);
+      document.getElementById('btn-copy-text').addEventListener('click', copyShareText);
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeCustomModal();
+          closeSlotModal();
+        }
+      });
+
+      loadState();
+      document.getElementById('input-card-title').value = state.cardTitle;
+      document.getElementById('input-user-handle').value = state.userHandle;
+      document.getElementById('input-footer-note').value = state.footerNote;
+      document.getElementById('toggle-overlay-text').checked = state.overlayText;
+      renderAll();
+      loadMovieList('top_rated', '');
+    })();
+  </script>
+</body>
+</html>
