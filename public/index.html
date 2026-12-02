@@ -156,8 +156,16 @@
             <span id="status-text"></span>
           </div>
 
-          <!-- Poster Grid -->
-          <div id="results-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 max-h-[620px] overflow-y-auto pr-1"></div>
+          <!-- Poster Grid & Load More -->
+          <div class="max-h-[620px] overflow-y-auto pr-1">
+            <div id="results-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"></div>
+            <div id="load-more-wrap" class="hidden pt-4 pb-2 flex justify-center">
+              <button id="btn-load-more" type="button" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-surfaceLight hover:bg-white/10 border border-gold/40 text-xs sm:text-sm font-semibold text-gold-light transition-colors">
+                <span id="load-more-spinner" class="hidden w-3.5 h-3.5 rounded-full border-2 border-gold border-t-transparent spinner"></span>
+                <span id="load-more-label">もっと見る（さらに100件読み込む）</span>
+              </button>
+            </div>
+          </div>
 
           <!-- Empty State -->
           <div id="results-empty" class="hidden py-10 px-4 text-center rounded-xl bg-obsidian/60 border border-dashed border-white/15">
@@ -392,6 +400,12 @@
         browseTab: 'top_rated',
         movieCache: {},
         results: [],
+        nextPage: null,
+        totalPages: 1,
+        totalResults: 0,
+        lastMode: 'top_rated',
+        lastQuery: '',
+        isLoadingMore: false,
         selected: [],
         layout: 'grid9',
         theme: 'gold',
@@ -503,14 +517,18 @@
       }
 
       // ---- Backend Proxy API (/api/search & /api/poster) with automatic Apple iTunes fallback ----
-      async function fetchMoviesFromServer(mode, query) {
-        const params = new URLSearchParams({ mode });
+      async function fetchMoviesFromServer(mode, query, page, pages) {
+        const params = new URLSearchParams({
+          mode,
+          page: String(page || 1),
+          pages: String(pages || (mode === 'search' ? 3 : 10))
+        });
         if (query) params.set('q', query);
         const res = await fetch(`/api/search?${params.toString()}`);
         if (!res.ok) throw new Error('API_HTTP_' + res.status);
         const data = await res.json();
         if (!data || !Array.isArray(data.results)) throw new Error('INVALID_RESPONSE');
-        return data.results.map(m => ({
+        const items = data.results.map(m => ({
           id: 'tmdb-' + m.id,
           title: m.title,
           originalTitle: m.originalTitle || '',
@@ -518,6 +536,12 @@
           year: m.year || '',
           posterUrl: m.posterPath ? `/api/poster?path=${encodeURIComponent(m.posterPath)}` : ''
         }));
+        return {
+          items,
+          nextPage: data.nextPage || null,
+          totalPages: data.totalPages || 1,
+          totalResults: data.totalResults || items.length
+        };
       }
 
       async function fetchMoviesFallbackItunes(query) {
@@ -536,35 +560,69 @@
         }));
       }
 
-      async function loadMovieList(mode, query) {
-        const label = mode === 'search' ? `「${query}」を検索中...` : (mode === 'popular' ? '人気作品を読み込み中...' : '名作ランキングを読み込み中...');
-        setStatus(label, true);
+      async function loadMovieList(mode, query, page, append) {
+        const targetPage = page || 1;
+        const pageBatch = append ? (mode === 'search' ? 3 : 5) : (mode === 'search' ? 3 : 10);
+        state.lastMode = mode;
+        state.lastQuery = query || '';
+
+        if (append) {
+          state.isLoadingMore = true;
+          document.getElementById('load-more-spinner').classList.remove('hidden');
+          document.getElementById('btn-load-more').disabled = true;
+        } else {
+          const label = mode === 'search' ? `「${query}」を検索中...` : (mode === 'popular' ? '人気作品（最大200本）を読み込み中...' : '名作ランキング（最大200本）を読み込み中...');
+          setStatus(label, true);
+        }
+
         try {
-          const items = await fetchMoviesFromServer(mode, query);
+          const res = await fetchMoviesFromServer(mode, query, targetPage, pageBatch);
           state.useServerApi = true;
+          state.nextPage = res.nextPage;
+          state.totalPages = res.totalPages;
+          state.totalResults = res.totalResults;
           document.getElementById('db-mode-label').textContent = 'TMDB接続中';
           document.getElementById('db-mode-dot').className = 'w-2 h-2 rounded-full bg-emerald-400';
-          items.forEach(m => { state.movieCache[m.id] = m; });
-          state.results = items;
-          setStatus(items.length > 0 ? `${items.length}件表示中（クリックして選択）` : '', false);
+          res.items.forEach(m => { state.movieCache[m.id] = m; });
+
+          if (append) {
+            const existingIds = new Set(state.results.map(m => m.id));
+            res.items.forEach(m => {
+              if (!existingIds.has(m.id)) state.results.push(m);
+            });
+          } else {
+            state.results = res.items;
+          }
+
+          const totalStr = state.totalResults > state.results.length ? ` / 全${state.totalResults.toLocaleString()}件` : '';
+          setStatus(state.results.length > 0 ? `${state.results.length}件表示中${totalStr}（クリックして選択）` : '', false);
           renderResults();
         } catch (err) {
-          // Local / preview fallback without backend
-          state.useServerApi = false;
-          document.getElementById('db-mode-label').textContent = 'Apple DB（簡易モード）';
-          document.getElementById('db-mode-dot').className = 'w-2 h-2 rounded-full bg-amber-400';
-          try {
-            const fallbackQ = mode === 'search' ? query : (mode === 'popular' ? '2024' : 'ショーシャンク');
-            const items = await fetchMoviesFallbackItunes(fallbackQ);
-            items.forEach(m => { state.movieCache[m.id] = m; });
-            state.results = items;
-            setStatus(`サーバー未接続のためApple映画DBで表示中（${items.length}件）`, false);
-            renderResults();
-          } catch (err2) {
-            state.results = [];
-            setStatus('映画データベースに接続できませんでした。手動追加をご利用ください。', false);
-            renderResults();
+          if (!append) {
+            state.useServerApi = false;
+            state.nextPage = null;
+            state.totalPages = 1;
+            document.getElementById('db-mode-label').textContent = 'Apple DB（簡易モード）';
+            document.getElementById('db-mode-dot').className = 'w-2 h-2 rounded-full bg-amber-400';
+            try {
+              const fallbackQ = mode === 'search' ? query : (mode === 'popular' ? '2024' : 'ショーシャンク');
+              const items = await fetchMoviesFallbackItunes(fallbackQ);
+              items.forEach(m => { state.movieCache[m.id] = m; });
+              state.results = items;
+              setStatus(`サーバー未接続のためApple映画DBで表示中（${items.length}件）`, false);
+              renderResults();
+            } catch (err2) {
+              state.results = [];
+              setStatus('映画データベースに接続できませんでした。手動追加をご利用ください。', false);
+              renderResults();
+            }
+          } else {
+            showToast('追加の読み込みに失敗しました');
           }
+        } finally {
+          state.isLoadingMore = false;
+          document.getElementById('load-more-spinner').classList.add('hidden');
+          document.getElementById('btn-load-more').disabled = false;
         }
       }
 
@@ -614,6 +672,12 @@
             </button>
           `;
         }).join('');
+
+        const hasMore = state.useServerApi && Boolean(state.nextPage);
+        document.getElementById('load-more-wrap').classList.toggle('hidden', !hasMore);
+        document.getElementById('load-more-label').textContent = state.lastMode === 'search'
+          ? 'もっと見る（さらに最大60件）'
+          : 'もっと見る（さらに100件読み込む）';
       }
 
       function renderControlsState() {
@@ -1057,6 +1121,11 @@
         state.browseTab = 'search';
         renderBrowseTabs();
         loadMovieList('search', q);
+      });
+
+      document.getElementById('btn-load-more').addEventListener('click', () => {
+        if (state.isLoadingMore || !state.nextPage) return;
+        loadMovieList(state.lastMode, state.lastQuery, state.nextPage, true);
       });
 
       document.getElementById('results-grid').addEventListener('click', (e) => {
