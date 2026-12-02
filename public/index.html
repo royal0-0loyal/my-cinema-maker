@@ -29,7 +29,7 @@
           },
           fontFamily: {
             sans: ['Inter', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', 'sans-serif'],
-            serif: ['Georgia', 'Hiragino Mincho ProN', 'Yu Mincho', 'serif']
+            serif: ['Hiragino Mincho ProN', 'Yu Mincho', 'Times New Roman', 'serif']
           }
         }
       }
@@ -935,8 +935,8 @@
         ctx.fillStyle = th.text;
         ctx.textAlign = 'left';
         ctx.font = isTop3
-          ? '700 40px Georgia, "Hiragino Mincho ProN", "Yu Mincho", serif'
-          : '700 48px Georgia, "Hiragino Mincho ProN", "Yu Mincho", serif';
+          ? '700 40px "Hiragino Mincho ProN", "Yu Mincho", "Times New Roman", serif'
+          : '700 48px "Hiragino Mincho ProN", "Yu Mincho", "Times New Roman", serif';
         ctx.fillText(state.cardTitle.trim() || cfg.defaultTitle, padX, headerTop + (isTop3 ? 48 : 58), cfg.width - padX * 2);
 
         const gridTop = isTop3 ? 132 : 160;
@@ -1062,7 +1062,7 @@
               }
               const titleSize = state.layout === 'grid9' ? 22 : (state.layout === 'grid4' ? 30 : 24);
               ctx.fillStyle = '#ffffff';
-              ctx.font = `700 ${titleSize}px Georgia, "Hiragino Mincho ProN", "Yu Mincho", serif`;
+              ctx.font = `700 ${titleSize}px "Hiragino Mincho ProN", "Yu Mincho", "Times New Roman", serif`;
               const titleLines = wrapJapaneseText(ctx, movie.title, textMaxW, 2);
               for (let t = titleLines.length - 1; t >= 0; t--) {
                 ctx.fillText(titleLines[t], cx + innerPad, bottomY);
