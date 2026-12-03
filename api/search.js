@@ -1,6 +1,27 @@
 // Vercel Serverless Function: /api/search
-// Fetches multiple TMDB pages in parallel (up to 10 pages = 200 movies per request)
-// and caches at the Vercel Edge CDN.
+// Supports:
+// - mode=top_rated / popular (up to 10 pages = 200 movies per request)
+// - mode=search (keyword search, up to 3 pages)
+// - mode=index (50-on kana row or A-Z prefix batch fetch from TMDB, sorted by popularity)
+
+const KANA_GROUPS = {
+  'あ': { chars: 'あいうえおぁぃぅぇぉゔ', seeds: ['ア', 'イ', 'ウ', 'エ', 'オ', 'あ', 'い'] },
+  'か': { chars: 'かきくけこがぎぐげご', seeds: ['カ', 'キ', 'ク', 'ケ', 'コ', 'ガ', 'グ', 'ゴ'] },
+  'さ': { chars: 'さしすせそざじずぜぞ', seeds: ['サ', 'シ', 'ス', 'セ', 'ソ', 'ザ', 'ジ', 'ズ'] },
+  'た': { chars: 'たちつてとだぢづでどっ', seeds: ['タ', 'チ', 'ツ', 'テ', 'ト', 'ダ', 'デ', 'ド'] },
+  'な': { chars: 'なにぬねの', seeds: ['ナ', 'ニ', 'ヌ', 'ネ', 'ノ', 'な', 'の'] },
+  'は': { chars: 'はひふへほばびぶべぼぱぴぷぺぽ', seeds: ['ハ', 'ヒ', 'フ', 'ヘ', 'ホ', 'バ', 'ビ', 'ブ', 'パ', 'ピ'] },
+  'ま': { chars: 'まみむめも', seeds: ['マ', 'ミ', 'ム', 'メ', 'モ', 'ま', 'み'] },
+  'や': { chars: 'やゆよゃゅょ', seeds: ['ヤ', 'ユ', 'ヨ', 'や', 'ゆ', 'よ'] },
+  'ら': { chars: 'らりるれろ', seeds: ['ラ', 'リ', 'ル', 'レ', 'ロ', 'ら', 'り'] },
+  'わ': { chars: 'わをんゎ', seeds: ['ワ', 'わ', 'ワン', 'ワー', 'ワイ', 'ウォ'] }
+};
+
+function toHiragana(str) {
+  return String(str || '').normalize('NFKC').replace(/[\u30A1-\u30F6]/g, (ch) =>
+    String.fromCharCode(ch.charCodeAt(0) - 0x60)
+  );
+}
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -14,10 +35,106 @@ export default async function handler(req, res) {
 
   const mode = String(req.query.mode || 'search');
   const q = String(req.query.q || '').trim();
-  const startPage = Math.max(1, Math.min(500, parseInt(String(req.query.page || '1'), 10) || 1));
-  const defaultPages = mode === 'search' ? 3 : 10; // 10 pages = 200 movies
-  const pageCount = Math.max(1, Math.min(10, parseInt(String(req.query.pages || String(defaultPages)), 10) || defaultPages));
   const isBearer = key.length > 40 || key.includes('.');
+  const headers = isBearer
+    ? { Authorization: `Bearer ${key}`, accept: 'application/json' }
+    : { accept: 'application/json' };
+
+  const withKey = (url) => (isBearer ? url : `${url}&api_key=${encodeURIComponent(key)}`);
+
+  // ---- MODE: index (50-on kana or A-Z deep fetch) ----
+  if (mode === 'index') {
+    const group = String(req.query.group || '');
+    const ch = String(req.query.char || '').trim();
+
+    try {
+      let urls = [];
+      let matcher = () => true;
+
+      if (group === 'kana' && KANA_GROUPS[ch]) {
+        const cfg = KANA_GROUPS[ch];
+        // Query page 1 & 2 for the main seeds (up to 12 parallel requests, cached 24h)
+        cfg.seeds.slice(0, 8).forEach((seed, idx) => {
+          urls.push(withKey(`https://api.themoviedb.org/3/search/movie?query=${encodeURIComponent(seed)}&language=ja-JP&include_adult=false&page=1`));
+          if (idx < 4) {
+            urls.push(withKey(`https://api.themoviedb.org/3/search/movie?query=${encodeURIComponent(seed)}&language=ja-JP&include_adult=false&page=2`));
+          }
+        });
+        matcher = (item) => {
+          const first = toHiragana(item.title || '').trim().charAt(0);
+          return cfg.chars.includes(first);
+        };
+      } else if (group === 'alpha' && (/^[A-Z]$/i.test(ch) || ch === '0-9')) {
+        const upper = ch.toUpperCase();
+        if (upper === '0-9') {
+          ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].forEach((d) => {
+            urls.push(withKey(`https://api.themoviedb.org/3/search/movie?query=${d}&language=ja-JP&include_adult=false&page=1`));
+          });
+          matcher = (item) => {
+            const cands = [item.title || '', item.original_title || ''].map((s) => s.normalize('NFKC').trim());
+            return cands.some((s) => /^[0-9]/.test(s));
+          };
+        } else {
+          for (let p = 1; p <= 6; p++) {
+            urls.push(withKey(`https://api.themoviedb.org/3/search/movie?query=${encodeURIComponent(upper)}&language=ja-JP&include_adult=false&page=${p}`));
+          }
+          matcher = (item) => {
+            const orig = String(item.original_title || '').normalize('NFKC').trim();
+            const cands = [
+              String(item.title || '').normalize('NFKC').trim(),
+              orig,
+              orig.replace(/^(the|a|an)\s+/i, '')
+            ].map((s) => s.toUpperCase());
+            return cands.some((s) => s.startsWith(upper));
+          };
+        }
+      } else {
+        return res.status(400).json({ error: 'Invalid index parameters' });
+      }
+
+      const responses = await Promise.all(
+        urls.map((u) => fetch(u, { headers }).then((r) => (r.ok ? r.json() : null)).catch(() => null))
+      );
+
+      const seen = new Set();
+      const matched = [];
+      for (const data of responses) {
+        if (!data || !Array.isArray(data.results)) continue;
+        for (const item of data.results) {
+          if (!item || !item.id || seen.has(item.id) || !item.poster_path) continue;
+          if (!matcher(item)) continue;
+          seen.add(item.id);
+          matched.push(item);
+        }
+      }
+
+      matched.sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
+
+      const results = matched.slice(0, 120).map((item) => ({
+        id: item.id,
+        title: item.title || item.original_title || '無題',
+        originalTitle: item.original_title || '',
+        year: item.release_date ? item.release_date.slice(0, 4) : '',
+        posterPath: item.poster_path || ''
+      }));
+
+      res.setHeader('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800');
+      return res.status(200).json({
+        results,
+        page: 1,
+        nextPage: null,
+        totalPages: 1,
+        totalResults: results.length
+      });
+    } catch (err) {
+      return res.status(502).json({ error: 'Failed to contact TMDB API' });
+    }
+  }
+
+  // ---- MODE: top_rated / popular / search ----
+  const startPage = Math.max(1, Math.min(500, parseInt(String(req.query.page || '1'), 10) || 1));
+  const defaultPages = mode === 'search' ? 3 : 10;
+  const pageCount = Math.max(1, Math.min(10, parseInt(String(req.query.pages || String(defaultPages)), 10) || defaultPages));
 
   if (mode === 'search' && !q) {
     return res.status(400).json({ error: 'Missing query parameter q' });
@@ -32,16 +149,10 @@ export default async function handler(req, res) {
     } else {
       url = `https://api.themoviedb.org/3/search/movie?query=${encodeURIComponent(q)}&language=ja-JP&include_adult=false&page=${p}`;
     }
-    if (!isBearer) url += `&api_key=${encodeURIComponent(key)}`;
-    return url;
+    return withKey(url);
   };
 
-  const headers = isBearer
-    ? { Authorization: `Bearer ${key}`, accept: 'application/json' }
-    : { accept: 'application/json' };
-
   try {
-    // Fetch first page to discover actual total_pages, then fetch remaining pages in parallel
     const firstRes = await fetch(buildUrl(startPage), { headers });
     if (!firstRes.ok) {
       return res.status(firstRes.status).json({ error: `TMDB returned ${firstRes.status}` });

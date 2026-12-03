@@ -279,15 +279,18 @@
             </button>
 
             <div class="grid grid-cols-2 gap-2">
-              <button id="btn-share-x" type="button" class="py-2.5 px-3 rounded-xl bg-surfaceLight hover:bg-white/10 border border-white/15 text-xs sm:text-sm font-medium text-cream flex items-center justify-center gap-1.5 transition-colors">
+              <button id="btn-share-x" type="button" class="py-2.5 px-3 rounded-xl bg-surfaceLight hover:bg-white/10 border border-gold/40 text-xs sm:text-sm font-semibold text-cream flex items-center justify-center gap-1.5 transition-colors">
                 <i data-lucide="share-2" class="w-4 h-4 text-gold"></i>
-                <span>Xでシェアする</span>
+                <span>画像付きでシェア</span>
               </button>
               <button id="btn-copy-text" type="button" class="py-2.5 px-3 rounded-xl bg-surfaceLight hover:bg-white/10 border border-white/15 text-xs sm:text-sm font-medium text-cream flex items-center justify-center gap-1.5 transition-colors">
                 <i data-lucide="copy" class="w-4 h-4 text-gold"></i>
                 <span>投稿文をコピー</span>
               </button>
             </div>
+            <p class="text-[11px] text-muted text-center">
+              スマホは共有メニューからXへ直接添付、PCは画像コピー後に Ctrl+V（⌘+V）で貼れます
+            </p>
           </div>
         </div>
       </section>
@@ -434,6 +437,7 @@
         lastQuery: '',
         indexMode: 'all',
         indexChar: '',
+        indexFetchedCache: {},
         listSort: 'default',
         isLoadingMore: false,
         selected: [],
@@ -714,7 +718,21 @@
       }
 
       function getDisplayedResults() {
-        let list = state.results.filter(matchesIndexFilter);
+        let base = state.results;
+        if (state.indexMode !== 'all' && state.indexChar) {
+          const cacheKey = `${state.indexMode}:${state.indexChar}`;
+          const fetched = state.indexFetchedCache[cacheKey] || [];
+          const seen = new Set();
+          const merged = [];
+          for (const m of [...base.filter(matchesIndexFilter), ...fetched]) {
+            if (!seen.has(m.id)) {
+              seen.add(m.id);
+              merged.push(m);
+            }
+          }
+          base = merged;
+        }
+        let list = base;
         if (state.listSort === 'title') {
           list = [...list].sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'ja'));
         } else if (state.listSort === 'yearDesc') {
@@ -764,9 +782,9 @@
         const empty = document.getElementById('results-empty');
         const displayed = getDisplayedResults();
 
-        if (state.results.length > 0) {
+        if (state.results.length > 0 || displayed.length > 0) {
           const filterLabel = (state.indexMode !== 'all' && state.indexChar)
-            ? `（${state.indexMode === 'kana' ? state.indexChar + '行' : state.indexChar}で絞り込み：${displayed.length}件 / 読込済${state.results.length}件）`
+            ? `「${state.indexMode === 'kana' ? state.indexChar + '行' : state.indexChar}」の作品：${displayed.length}件表示中（クリックして選択）`
             : `${state.results.length}件表示中${state.totalResults > state.results.length ? ` / 全${state.totalResults.toLocaleString()}件` : ''}（クリックして選択）`;
           setStatus(filterLabel, false);
         }
@@ -1117,23 +1135,7 @@
       }
 
       function buildShareUrl() {
-        const max = getMaxSlots();
-        const visible = state.selected.slice(0, max);
-        const tmdbIds = visible
-          .map(s => String(s.movieId || ''))
-          .filter(id => id.startsWith('tmdb-'))
-          .map(id => id.replace(/^tmdb-/, ''))
-          .filter(id => /^\d+$/.test(id));
-        const origin = (window.location.origin && window.location.origin !== 'null') ? window.location.origin : '';
-        if (!origin) return '';
-        const params = new URLSearchParams();
-        if (tmdbIds.length > 0) params.set('m', tmdbIds.join(','));
-        params.set('l', state.layout);
-        params.set('th', state.theme);
-        const title = state.cardTitle.trim() || LAYOUT_CONFIG[state.layout].defaultTitle;
-        params.set('t', title);
-        if (state.userHandle.trim()) params.set('u', state.userHandle.trim());
-        return `${origin}/s?${params.toString()}`;
+        return (window.location.origin && window.location.origin !== 'null') ? window.location.origin : '';
       }
 
       function buildShareText(includeUrl) {
@@ -1188,16 +1190,60 @@
         }
       }
 
-      function shareToX() {
-        const text = encodeURIComponent(buildShareText(false));
-        const shareUrl = buildShareUrl();
-        const intentUrl = shareUrl
-          ? `https://twitter.com/intent/tweet?text=${text}&url=${encodeURIComponent(shareUrl)}`
-          : `https://twitter.com/intent/tweet?text=${text}`;
+      function canvasToPngBlob(canvas) {
+        return new Promise((resolve, reject) => {
+          canvas.toBlob((blob) => {
+            if (blob) resolve(blob);
+            else reject(new Error('toBlob failed'));
+          }, 'image/png');
+        });
+      }
+
+      async function shareToX() {
+        const canvas = document.getElementById('share-canvas');
+        const fullText = buildShareText(true);
+        const title = state.cardTitle.trim() || LAYOUT_CONFIG[state.layout].defaultTitle;
+
+        let blob = null;
+        try {
+          blob = await canvasToPngBlob(canvas);
+        } catch (err) {
+          blob = null;
+        }
+
+        // 1. Mobile / OS Share Sheet with native PNG file attached
+        if (blob && navigator.share && navigator.canShare) {
+          try {
+            const file = new File([blob], `my-life-changing-movies-${state.layout}.png`, { type: 'image/png' });
+            if (navigator.canShare({ files: [file] })) {
+              await navigator.share({ files: [file], title, text: fullText });
+              return;
+            }
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+        }
+
+        // 2. Desktop: Copy PNG image to clipboard + open X compose window
+        let copiedImage = false;
+        if (blob && navigator.clipboard && window.ClipboardItem) {
+          try {
+            await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+            copiedImage = true;
+          } catch (err) {
+            copiedImage = false;
+          }
+        }
+
+        if (!copiedImage && blob) {
+          downloadCanvasPng();
+        }
+
+        const intentUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(fullText)}`;
         window.open(intentUrl, '_blank', 'noopener,noreferrer');
-        showToast(shareUrl
-          ? 'Xの投稿画面を開きました（URLから公式ポスター画像カードが自動表示されます）'
-          : 'Xの投稿画面を開きました');
+        showToast(copiedImage
+          ? '画像をコピーしました！Xの投稿画面で Ctrl+V（⌘+V）で貼り付けてください'
+          : '画像を保存しました！開いたXの投稿画面に添付してください');
       }
 
       function resizeUploadedImage(file, callback) {
@@ -1291,6 +1337,36 @@
         loadMovieList('search', q);
       });
 
+      async function loadIndexMovies(group, ch) {
+        if (!state.useServerApi || !ch) return;
+        const cacheKey = `${group}:${ch}`;
+        if (state.indexFetchedCache[cacheKey]) {
+          renderResults();
+          return;
+        }
+        const label = group === 'kana' ? `${ch}行` : ch;
+        setStatus(`TMDBから「${label}」の作品を検索中...`, true);
+        try {
+          const params = new URLSearchParams({ mode: 'index', group, char: ch });
+          const res = await fetch(`/api/search?${params.toString()}`);
+          if (!res.ok) throw new Error('INDEX_HTTP_' + res.status);
+          const data = await res.json();
+          const items = (data.results || []).map(m => ({
+            id: 'tmdb-' + m.id,
+            title: m.title,
+            originalTitle: m.originalTitle || '',
+            director: '',
+            year: m.year || '',
+            posterUrl: m.posterPath ? `/api/poster?path=${encodeURIComponent(m.posterPath)}` : ''
+          }));
+          items.forEach(m => { state.movieCache[m.id] = m; });
+          state.indexFetchedCache[cacheKey] = items;
+          renderResults();
+        } catch (err) {
+          renderResults();
+        }
+      }
+
       document.getElementById('index-mode-tabs').addEventListener('click', (e) => {
         const btn = e.target.closest('button[data-index-mode]');
         if (!btn) return;
@@ -1298,6 +1374,9 @@
         state.indexMode = mode;
         state.indexChar = mode === 'kana' ? 'あ' : (mode === 'alpha' ? 'A' : '');
         renderResults();
+        if (mode !== 'all' && state.indexChar) {
+          loadIndexMovies(mode, state.indexChar);
+        }
       });
 
       document.getElementById('index-char-bar').addEventListener('click', (e) => {
@@ -1306,6 +1385,9 @@
         const ch = btn.getAttribute('data-index-char');
         state.indexChar = (state.indexChar === ch) ? '' : ch;
         renderResults();
+        if (state.indexMode !== 'all' && state.indexChar) {
+          loadIndexMovies(state.indexMode, state.indexChar);
+        }
       });
 
       document.getElementById('select-list-sort').addEventListener('change', (e) => {
