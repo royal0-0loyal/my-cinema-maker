@@ -331,10 +331,6 @@
                 <span>その他でシェア</span>
               </button>
             </div>
-            <div class="flex items-center justify-between px-3 py-1.5 rounded-xl bg-obsidian/60 border border-white/10">
-              <label for="toggle-include-url" class="text-[11px] text-muted cursor-pointer select-none">サイトURLを含める（タイトル一覧は常に140字以内で自動挿入）</label>
-              <input id="toggle-include-url" type="checkbox" checked class="w-3.5 h-3.5 accent-amber-400 cursor-pointer shrink-0 ml-2">
-            </div>
             <button id="btn-copy-text" type="button" class="w-full py-2 px-3 rounded-xl bg-surfaceLight/60 hover:bg-white/10 border border-white/10 text-xs text-muted hover:text-cream flex items-center justify-center gap-1.5 transition-colors">
               <i data-lucide="copy" class="w-3.5 h-3.5 text-gold"></i>
               <span>投稿文をコピー</span>
@@ -1314,20 +1310,20 @@
         return len;
       }
 
-      function buildShareText(includeUrl) {
+      function buildShareText(appendUrlInText) {
         const max = getMaxSlots();
         const visible = state.selected.slice(0, max).map(s => state.movieCache[s.movieId]).filter(Boolean);
         const title = state.cardTitle.trim() || LAYOUT_CONFIG[state.layout].defaultTitle;
         const tags = '#人生を変えた映画';
-        const shareUrl = includeUrl ? buildShareUrl() : '';
-        const urlPart = shareUrl ? `\n${shareUrl}` : '';
+        const siteUrl = buildShareUrl();
+        const urlPart = (appendUrlInText && siteUrl) ? `\n${siteUrl}` : '';
 
         if (visible.length === 0) {
           return `${title}\n${tags}${urlPart}`;
         }
 
-        // X limit is 280 weighted units (140 full-width Japanese chars). A URL always counts as 23 units (+1 newline).
-        const urlUnits = shareUrl ? 24 : 0;
+        // Always reserve 24 units (23 for X t.co URL + 1 space/newline) whenever siteUrl exists
+        const urlUnits = siteUrl ? 24 : 0;
         const headerUnits = xWeightedLength(title) + 1;
         const footerUnits = 1 + xWeightedLength(tags) + urlUnits;
         const budget = 276 - headerUnits - footerUnits;
@@ -1350,13 +1346,8 @@
         return `${title}\n${lines.join('\n')}\n${tags}${urlPart}`;
       }
 
-      function shouldIncludeUrl() {
-        const el = document.getElementById('toggle-include-url');
-        return Boolean(el && el.checked);
-      }
-
       function copyShareText() {
-        const text = buildShareText(shouldIncludeUrl());
+        const text = buildShareText(true);
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(text).then(() => showToast('投稿用テキストをコピーしました')).catch(() => fallbackCopy(text));
         } else {
@@ -1418,7 +1409,7 @@
       async function shareToX() {
         const canvas = document.getElementById('share-canvas');
         const textOnly = buildShareText(false);
-        const siteUrl = shouldIncludeUrl() ? buildShareUrl() : '';
+        const siteUrl = buildShareUrl();
         let blob = null;
         try {
           blob = await canvasToPngBlob(canvas);
@@ -1442,7 +1433,7 @@
 
       async function shareOther() {
         const canvas = document.getElementById('share-canvas');
-        const fullText = buildShareText(shouldIncludeUrl());
+        const fullText = buildShareText(true);
         const title = state.cardTitle.trim() || LAYOUT_CONFIG[state.layout].defaultTitle;
         let blob = null;
         try {
@@ -1465,7 +1456,7 @@
 
         if (navigator.share) {
           try {
-            await navigator.share({ title, text: fullText, url: shouldIncludeUrl() ? (buildShareUrl() || undefined) : undefined });
+            await navigator.share({ title, text: fullText, url: buildShareUrl() || undefined });
             return;
           } catch (err) {
             if (err && err.name === 'AbortError') return;
