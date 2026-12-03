@@ -1215,19 +1215,36 @@
         ctx.fillStyle = th.border;
         ctx.fillRect(padX, gridTop - 18, cfg.width - padX * 2, 1.5);
 
-        const footerHeight = isTop3 ? 68 : 88;
-        const gridHeight = cfg.height - gridTop - footerHeight;
-        const gridWidth = cfg.width - padX * 2;
+        const footerHeight = (isTop3 && state.aspectRatio !== 'square') ? 68 : 82;
+        const availH = cfg.height - gridTop - footerHeight;
+        const availW = cfg.width - padX * 2;
         const gap = isTop3 ? 24 : (state.layout === 'grid4' ? 26 : 18);
-        const cellW = (gridWidth - gap * (cfg.cols - 1)) / cfg.cols;
-        const cellH = (gridHeight - gap * (cfg.rows - 1)) / cfg.rows;
+
+        let cellW = (availW - gap * (cfg.cols - 1)) / cfg.cols;
+        let cellH = (availH - gap * (cfg.rows - 1)) / cfg.rows;
+        let startX = padX;
+        let startY = gridTop;
+
+        // In square (1:1) mode, preserve crisp 2:3 vertical poster aspect ratio with centered gallery framing (zero cropping)
+        if (state.aspectRatio === 'square') {
+          const posterRatio = 2 / 3;
+          if (cellW / cellH > posterRatio) {
+            cellW = Math.floor(cellH * posterRatio);
+          } else {
+            cellH = Math.floor(cellW / posterRatio);
+          }
+          const totalW = cellW * cfg.cols + gap * (cfg.cols - 1);
+          const totalH = cellH * cfg.rows + gap * (cfg.rows - 1);
+          startX = Math.round((cfg.width - totalW) / 2);
+          startY = Math.round(gridTop + (availH - totalH) / 2);
+        }
 
         state.canvasSlotRects = [];
         for (let i = 0; i < cfg.max; i++) {
           const col = i % cfg.cols;
           const row = Math.floor(i / cfg.cols);
-          const cx = padX + col * (cellW + gap);
-          const cy = gridTop + row * (cellH + gap);
+          const cx = startX + col * (cellW + gap);
+          const cy = startY + row * (cellH + gap);
           state.canvasSlotRects.push({ i, x: cx, y: cy, w: cellW, h: cellH });
 
           const slot = visibleSlots[i];
