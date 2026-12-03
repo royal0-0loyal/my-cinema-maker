@@ -1291,6 +1291,12 @@
         renderAll();
       }
 
+      function inferLayoutFromCount(count) {
+        if (count <= 3) return 'top3';
+        if (count === 4) return 'grid4';
+        return 'grid9';
+      }
+
       function buildShareUrl() {
         const origin = (window.location.origin && window.location.origin !== 'null') ? window.location.origin : '';
         if (!origin) return '';
@@ -1301,14 +1307,16 @@
           .map(id => id.replace(/^tmdb-/, ''))
           .filter(id => /^\d+$/.test(id));
         if (tmdbIds.length === 0) return origin;
-        const params = new URLSearchParams();
-        params.set('m', tmdbIds.join(','));
-        params.set('l', state.layout);
-        params.set('th', state.theme);
-        const title = state.cardTitle.trim() || LAYOUT_CONFIG[state.layout].defaultTitle;
-        params.set('t', title);
-        if (state.userHandle.trim()) params.set('u', state.userHandle.trim());
-        return `${origin}/s?${params.toString()}`;
+
+        const parts = [`m=${tmdbIds.join(',')}`];
+        const inferredLayout = inferLayoutFromCount(tmdbIds.length);
+        if (state.layout !== inferredLayout) parts.push(`l=${encodeURIComponent(state.layout)}`);
+        if (state.theme !== 'gold') parts.push(`th=${encodeURIComponent(state.theme)}`);
+        const defaultTitle = LAYOUT_CONFIG[state.layout].defaultTitle;
+        const customTitle = state.cardTitle.trim();
+        if (customTitle && customTitle !== defaultTitle) parts.push(`t=${encodeURIComponent(customTitle)}`);
+        if (state.userHandle.trim()) parts.push(`u=${encodeURIComponent(state.userHandle.trim())}`);
+        return `${origin}/s?${parts.join('&')}`;
       }
 
       function xWeightedLength(str) {
@@ -2255,9 +2263,11 @@
         const rawM = sp.get('m');
         if (!rawM) return;
 
-        const l = sp.get('l') || 'grid9';
+        const idCount = rawM.split(',').filter(s => /^\d+$/.test(s.trim())).length;
+        const inferredL = inferLayoutFromCount(idCount);
+        const l = (sp.get('l') && LAYOUT_CONFIG[sp.get('l')]) ? sp.get('l') : inferredL;
         const th = sp.get('th') || 'gold';
-        const t = sp.get('t') || '人生を変えた映画';
+        const t = sp.get('t') || LAYOUT_CONFIG[l].defaultTitle;
         const u = sp.get('u') || '';
 
         // Switch to Shared Showcase View first

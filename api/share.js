@@ -16,19 +16,22 @@ export default async function handler(req, res) {
   const origin = host ? `${proto}://${host}` : '';
 
   const m = String(req.query.m || '').replace(/[^0-9,]/g, '').slice(0, 120);
-  const l = String(req.query.l || 'grid4').replace(/[^a-z0-9]/gi, '');
+  const count = m ? m.split(',').filter(Boolean).length : 0;
+  const inferredL = count <= 3 ? 'top3' : (count === 4 ? 'grid4' : 'grid9');
+  const defaultTitles = { top3: '人生を変えた映画 ベスト3', grid4: '人生を変えた映画 4選', grid9: '人生を変えた映画 9選' };
+  const l = String(req.query.l || inferredL).replace(/[^a-z0-9]/gi, '');
   const th = String(req.query.th || 'gold').replace(/[^a-z0-9]/gi, '');
-  const t = String(req.query.t || '人生を変えた映画').slice(0, 60);
+  const t = String(req.query.t || defaultTitles[l] || '人生を変えた映画').slice(0, 60);
   const u = String(req.query.u || '').slice(0, 40);
 
-  const params = new URLSearchParams();
-  if (m) params.set('m', m);
-  if (l) params.set('l', l);
-  if (th) params.set('th', th);
-  if (t) params.set('t', t);
-  if (u) params.set('u', u);
+  const parts = [];
+  if (m) parts.push(`m=${m}`);
+  if (req.query.l) parts.push(`l=${encodeURIComponent(l)}`);
+  if (req.query.th) parts.push(`th=${encodeURIComponent(th)}`);
+  if (req.query.t) parts.push(`t=${encodeURIComponent(t)}`);
+  if (u) parts.push(`u=${encodeURIComponent(u)}`);
 
-  const qs = params.toString();
+  const qs = parts.join('&');
   const ogImageUrl = `${origin}/api/og${qs ? '?' + qs : ''}`;
   const shareUrl = `${origin}/s${qs ? '?' + qs : ''}`;
   const appUrl = `/${qs ? '?' + qs : ''}`;

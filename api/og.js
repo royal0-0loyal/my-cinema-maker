@@ -72,7 +72,8 @@ async function fetchMovieMeta(id, key) {
 export default async function handler(req) {
   const { searchParams } = new URL(req.url);
   const rawIds = (searchParams.get('m') || '').split(',').map((s) => s.trim()).filter((s) => /^\d+$/.test(s)).slice(0, 9);
-  const title = (searchParams.get('t') || '人生を変えた映画').slice(0, 36);
+  const defaultTitle = rawIds.length <= 3 ? '人生を変えた映画 ベスト3' : (rawIds.length === 4 ? '人生を変えた映画 4選' : '人生を変えた映画 9選');
+  const title = (searchParams.get('t') || (rawIds.length ? defaultTitle : '人生を変えた映画')).slice(0, 36);
   const handle = (searchParams.get('u') || '').slice(0, 28);
   const themeKey = searchParams.get('th') || 'gold';
   const th = THEMES[themeKey] || THEMES.gold;
