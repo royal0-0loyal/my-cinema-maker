@@ -1716,28 +1716,11 @@
         `).join('');
       }
 
-      function getProviderSearchUrl(providerName, movieTitle, fallbackLink) {
-        const name = String(providerName || '').toLowerCase();
-        const q = encodeURIComponent(movieTitle || '');
-        if (name.includes('netflix')) return `https://www.netflix.com/search?q=${q}`;
-        if (name.includes('amazon') || name.includes('prime')) return `https://www.amazon.co.jp/s?k=${q}&i=instant-video`;
-        if (name.includes('u-next') || name.includes('unext')) return `https://video.unext.jp/freeword?query=${q}`;
-        if (name.includes('disney')) return `https://www.disneyplus.com/ja-jp`;
-        if (name.includes('hulu')) return `https://www.hulu.jp/search?q=${q}`;
-        if (name.includes('apple')) return `https://tv.apple.com/jp/search?term=${q}`;
-        if (name.includes('youtube') || name.includes('google play')) return `https://www.youtube.com/results?search_query=${encodeURIComponent((movieTitle || '') + ' 映画')}`;
-        if (name.includes('abema')) return `https://abema.tv/search?q=${q}`;
-        if (name.includes('dmm')) return `https://tv.dmm.com/vod/list/?keyword=${q}`;
-        if (name.includes('lemino')) return `https://lemino.docomo.ne.jp/search?word=${q}`;
-        if (name.includes('telasa')) return `https://www.telasa.jp/search?q=${q}`;
-        if (name.includes('wowow')) return `https://wod.wowow.co.jp/search?keyword=${q}`;
-        return fallbackLink || `https://www.google.com/search?q=${encodeURIComponent((movieTitle || '') + ' ' + providerName)}`;
-      }
-
-      function renderProvidersHtml(data, movieTitle) {
+      function renderProvidersHtml(data, movie) {
         const flat = Array.isArray(data.flatrate) ? data.flatrate : [];
         const rent = Array.isArray(data.rent) ? data.rent : [];
-        const link = data.link || '';
+        const numId = String((movie && movie.id) || '').replace(/^tmdb-/, '');
+        const tmdbWatchUrl = data.link || (numId ? `https://www.themoviedb.org/movie/${encodeURIComponent(numId)}/watch?locale=JP` : '');
 
         if (flat.length === 0 && rent.length === 0) {
           return '<span class="text-xs text-muted">現在、日本の主な配信サービス情報は見つかりませんでした。</span>';
@@ -1745,17 +1728,14 @@
 
         const renderRow = (label, items) => {
           if (items.length === 0) return '';
-          const pills = items.map(p => {
-            const href = getProviderSearchUrl(p.name, movieTitle, link);
-            return `
-              <a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer"
-                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-obsidian hover:bg-white/10 border border-white/15 text-[11px] text-cream hover:border-gold/50 transition-colors">
-                ${p.logo ? `<img src="${escapeHtml(p.logo)}" alt="${escapeHtml(p.name)}" class="w-4 h-4 rounded object-cover">` : ''}
-                <span>${escapeHtml(p.name)}</span>
-                <span class="text-gold-light" aria-hidden="true">↗</span>
-              </a>
-            `;
-          }).join('');
+          const pills = items.map(p => `
+            <a href="${escapeHtml(tmdbWatchUrl)}" target="_blank" rel="noopener noreferrer"
+              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-obsidian hover:bg-white/10 border border-white/15 text-[11px] text-cream hover:border-gold/50 transition-colors">
+              ${p.logo ? `<img src="${escapeHtml(p.logo)}" alt="${escapeHtml(p.name)}" class="w-4 h-4 rounded object-cover">` : ''}
+              <span>${escapeHtml(p.name)}</span>
+              <span class="text-gold-light" aria-hidden="true">↗</span>
+            </a>
+          `).join('');
           return `
             <div class="mb-2.5 last:mb-0">
               <div class="text-[10px] text-muted mb-1">${label}</div>
@@ -1764,8 +1744,8 @@
           `;
         };
 
-        const credit = link
-          ? `<div class="mt-2 text-[10px] text-muted">配信情報提供：<a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer" class="underline hover:text-cream">JustWatch / TMDB ↗</a></div>`
+        const credit = tmdbWatchUrl
+          ? `<div class="mt-2 text-[10px] text-muted">各ボタンからTMDBの配信ページ（JustWatch提供）へ移動し、そのまま各サービスの作品ページへ飛べます。</div>`
           : '';
 
         return renderRow('見放題（定額）', flat) + renderRow('レンタル', rent) + credit;
@@ -1782,7 +1762,7 @@
         wrap.classList.remove('hidden');
         const numId = idStr.replace(/^tmdb-/, '');
         if (state.providerCache[numId]) {
-          body.innerHTML = renderProvidersHtml(state.providerCache[numId], movie.title);
+          body.innerHTML = renderProvidersHtml(state.providerCache[numId], movie);
           return;
         }
         body.innerHTML = '<span class="inline-flex items-center gap-1.5 text-xs text-muted"><span class="w-3 h-3 rounded-full border-2 border-gold border-t-transparent spinner"></span>配信サービスを確認中...</span>';
@@ -1792,7 +1772,7 @@
           const data = await res.json();
           state.providerCache[numId] = data;
           if (state.activeInfoMovieId === movie.id) {
-            body.innerHTML = renderProvidersHtml(data, movie.title);
+            body.innerHTML = renderProvidersHtml(data, movie);
           }
         } catch (err) {
           if (state.activeInfoMovieId === movie.id) {
