@@ -1536,6 +1536,9 @@
         state.browseTab = btn.getAttribute('data-browse-tab');
         renderBrowseTabs();
         if (state.browseTab === 'popular' || state.browseTab === 'top_rated') {
+          state.indexMode = 'all';
+          state.indexChar = '';
+          renderIndexControls();
           loadMovieList(state.browseTab, '');
         } else {
           document.getElementById('input-search').focus();
@@ -1550,7 +1553,10 @@
           return;
         }
         state.browseTab = 'search';
+        state.indexMode = 'all';
+        state.indexChar = '';
         renderBrowseTabs();
+        renderIndexControls();
         loadMovieList('search', q);
       });
 
@@ -1560,7 +1566,10 @@
         const q = btn.getAttribute('data-q');
         document.getElementById('input-search').value = q;
         state.browseTab = 'search';
+        state.indexMode = 'all';
+        state.indexChar = '';
         renderBrowseTabs();
+        renderIndexControls();
         loadMovieList('search', q);
       });
 
