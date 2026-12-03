@@ -26,12 +26,14 @@ function h(type, props, ...children) {
 }
 
 async function fetchJapaneseFont(text) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 2200);
   try {
     const unique = Array.from(new Set(Array.from(text))).join('');
     const cssUrl = `https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@700&text=${encodeURIComponent(unique)}`;
     const cssRes = await fetch(cssUrl, {
+      signal: controller.signal,
       headers: {
-        // Request TTF/WOFF compatible with Satori
         'User-Agent': 'Mozilla/5.0 (Macintosh; U; Intel Mac OS X 10_6_8; de-at) AppleWebKit/533.21.1 (KHTML, like Gecko) Version/5.0.5 Safari/533.21.1'
       }
     });
@@ -39,11 +41,13 @@ async function fetchJapaneseFont(text) {
     const css = await cssRes.text();
     const match = css.match(/src:\s*url\((https?:\/\/[^)]+)\)/);
     if (!match) return null;
-    const fontRes = await fetch(match[1]);
+    const fontRes = await fetch(match[1], { signal: controller.signal });
     if (!fontRes.ok) return null;
     return await fontRes.arrayBuffer();
   } catch (err) {
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -65,7 +69,7 @@ async function fetchMovieMeta(tok, key) {
     return {
       id: d.id,
       title: isTv ? (d.name || d.original_name || '') : (d.title || d.original_title || ''),
-      posterUrl: d.poster_path ? `https://image.tmdb.org/t/p/w342${d.poster_path}` : ''
+      posterUrl: d.poster_path ? `https://image.tmdb.org/t/p/w185${d.poster_path}` : ''
     };
   } catch (err) {
     return null;
@@ -82,12 +86,15 @@ export default async function handler(req) {
   const th = THEMES[themeKey] || THEMES.gold;
 
   const key = (process.env.TMDB_API_KEY || '').trim();
-  const movies = (key && rawIds.length > 0)
-    ? (await Promise.all(rawIds.map((id) => fetchMovieMeta(id, key)))).filter(Boolean)
-    : [];
+  const allText = `${title} ${handle} MY LIFE-CHANGING WORKS #人生が変わった作品 世界が変わった作品を公式ポスターでシェアしよう by 0123456789`;
 
-  const allText = `${title} ${handle} MY LIFE-CHANGING WORKS #人生が変わった作品 by 0123456789`;
-  const fontData = await fetchJapaneseFont(allText);
+  const [fetchedMovies, fontData] = await Promise.all([
+    (key && rawIds.length > 0)
+      ? Promise.all(rawIds.map((id) => fetchMovieMeta(id, key))).then((arr) => arr.filter(Boolean))
+      : Promise.resolve([]),
+    fetchJapaneseFont(allText)
+  ]);
+  const movies = fetchedMovies;
 
   const count = movies.length;
   // Choose clean poster sizing for 1200x630 card
