@@ -249,7 +249,7 @@
           <!-- Selected Slots Quick Manager -->
           <div class="mb-3.5">
             <div class="flex items-center justify-between mb-1.5">
-              <span class="text-[11px] text-muted">選択中スロット（クリックで順番・一言・画像変更）</span>
+              <span class="text-[11px] text-muted">ドラッグで入替・×で即削除・タップで一言編集</span>
               <span id="slot-counter" class="text-[11px] font-medium text-gold-light">0 / 9</span>
             </div>
             <div id="selected-slots-list" class="flex flex-wrap gap-1.5"></div>
@@ -279,17 +279,21 @@
             </button>
 
             <div class="grid grid-cols-2 gap-2">
-              <button id="btn-share-x" type="button" class="py-2.5 px-3 rounded-xl bg-surfaceLight hover:bg-white/10 border border-gold/40 text-xs sm:text-sm font-semibold text-cream flex items-center justify-center gap-1.5 transition-colors">
-                <i data-lucide="share-2" class="w-4 h-4 text-gold"></i>
-                <span>画像付きでシェア</span>
+              <button id="btn-share-x" type="button" class="py-2.5 px-3 rounded-xl bg-obsidian hover:bg-white/10 border border-gold/50 text-xs sm:text-sm font-semibold text-cream flex items-center justify-center gap-1.5 transition-colors">
+                <span class="font-bold text-gold text-sm leading-none">𝕏</span>
+                <span>Xでシェア</span>
               </button>
-              <button id="btn-copy-text" type="button" class="py-2.5 px-3 rounded-xl bg-surfaceLight hover:bg-white/10 border border-white/15 text-xs sm:text-sm font-medium text-cream flex items-center justify-center gap-1.5 transition-colors">
-                <i data-lucide="copy" class="w-4 h-4 text-gold"></i>
-                <span>投稿文をコピー</span>
+              <button id="btn-share-other" type="button" class="py-2.5 px-3 rounded-xl bg-surfaceLight hover:bg-white/10 border border-white/15 text-xs sm:text-sm font-medium text-cream flex items-center justify-center gap-1.5 transition-colors">
+                <i data-lucide="share-2" class="w-4 h-4 text-gold"></i>
+                <span>その他でシェア</span>
               </button>
             </div>
-            <p class="text-[11px] text-muted text-center">
-              スマホは共有メニューからXへ直接添付、PCは画像コピー後に Ctrl+V（⌘+V）で貼れます
+            <button id="btn-copy-text" type="button" class="w-full py-2 px-3 rounded-xl bg-surfaceLight/60 hover:bg-white/10 border border-white/10 text-xs text-muted hover:text-cream flex items-center justify-center gap-1.5 transition-colors">
+              <i data-lucide="copy" class="w-3.5 h-3.5 text-gold"></i>
+              <span>投稿文とURLをコピー</span>
+            </button>
+            <p class="text-[11px] text-muted text-center leading-relaxed">
+              「Xでシェア」は画像を自動コピーしてURL入り投稿画面を開きます（Ctrl+V / ⌘+V・長押し貼付で添付）。スマホで画像ごと直接XやLINEへ送る場合は「その他でシェア」も使えます。
             </p>
           </div>
         </div>
@@ -402,6 +406,33 @@
     </div>
   </div>
 
+  <!-- Quick Movie Info Modal -->
+  <div id="modal-movie-info" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="relative w-full max-w-lg rounded-2xl bg-surface border border-white/15 shadow-2xl overflow-hidden max-h-[88vh] flex flex-col">
+      <button id="btn-close-movie-info" type="button" aria-label="閉じる" class="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-black/65 hover:bg-black/90 text-cream flex items-center justify-center border border-white/15">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+      <div class="p-5 sm:p-6 overflow-y-auto">
+        <div class="flex flex-col sm:flex-row gap-4">
+          <div id="info-poster-wrap" class="w-28 sm:w-32 aspect-[2/3] rounded-xl overflow-hidden bg-surfaceLight border border-white/10 shrink-0 mx-auto sm:mx-0"></div>
+          <div class="flex-1 min-w-0">
+            <h3 id="info-title" class="font-serif text-lg sm:text-xl font-bold text-cream leading-snug pr-6"></h3>
+            <p id="info-original" class="text-xs text-muted mt-0.5"></p>
+            <div class="flex flex-wrap items-center gap-2 mt-2.5">
+              <span id="info-year" class="px-2 py-0.5 rounded-md bg-obsidian border border-white/10 text-xs text-cream/90"></span>
+              <span id="info-rating" class="hidden px-2 py-0.5 rounded-md bg-gold/15 border border-gold/30 text-xs font-semibold text-gold-light"></span>
+            </div>
+            <p id="info-overview" class="mt-3 text-xs sm:text-sm text-cream/85 leading-relaxed whitespace-pre-line"></p>
+          </div>
+        </div>
+        <div class="mt-5 pt-4 border-t border-white/10 flex items-center justify-end gap-2">
+          <button id="btn-info-close-bottom" type="button" class="px-3.5 py-2 rounded-xl bg-surfaceLight hover:bg-white/10 text-xs text-cream">閉じる</button>
+          <button id="btn-info-toggle-pick" type="button" class="px-4 py-2 rounded-xl bg-gold hover:bg-gold-light text-obsidian font-semibold text-xs">この映画を選ぶ</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast -->
   <div id="toast" class="hidden fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl bg-surfaceLight border border-gold/40 text-cream text-xs sm:text-sm shadow-2xl flex items-center gap-2">
     <i data-lucide="check-circle-2" class="w-4 h-4 text-gold shrink-0"></i>
@@ -438,6 +469,9 @@
         indexMode: 'all',
         indexChar: '',
         indexFetchedCache: {},
+        indexNextPageCache: {},
+        activeInfoMovieId: null,
+        dragSourceIdx: null,
         listSort: 'default',
         isLoadingMore: false,
         selected: [],
@@ -571,7 +605,10 @@
           originalTitle: m.originalTitle || '',
           director: '',
           year: m.year || '',
-          posterUrl: m.posterPath ? `/api/poster?path=${encodeURIComponent(m.posterPath)}` : ''
+          overview: m.overview || '',
+          voteAverage: m.voteAverage || null,
+          posterUrl: m.posterPath ? `/api/poster?path=${encodeURIComponent(m.posterPath)}` : '',
+          thumbUrl: m.posterPath ? `/api/poster?path=${encodeURIComponent(m.posterPath)}&size=thumb` : ''
         }));
         return {
           items,
@@ -801,13 +838,14 @@
         grid.innerHTML = displayed.map(m => {
           const selIdx = activeSelected.findIndex(s => s.movieId === m.id);
           const isSelected = selIdx !== -1;
+          const gridImg = m.thumbUrl || m.posterUrl || '';
           return `
-            <button type="button" data-pick-id="${escapeHtml(m.id)}"
-              class="movie-tile group relative text-left rounded-xl overflow-hidden border aspect-[2/3] flex flex-col justify-end bg-surfaceLight ${
+            <div data-pick-id="${escapeHtml(m.id)}" role="button" tabindex="0"
+              class="movie-tile group relative text-left rounded-xl overflow-hidden border aspect-[2/3] flex flex-col justify-end bg-surfaceLight cursor-pointer ${
                 isSelected ? 'border-gold ring-2 ring-gold/55 shadow-lg shadow-gold/15' : 'border-white/10 hover:border-white/35'
               }">
-              ${m.posterUrl
-                ? `<img src="${escapeHtml(m.posterUrl)}" alt="${escapeHtml(m.title)}" loading="lazy" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">`
+              ${gridImg
+                ? `<img src="${escapeHtml(gridImg)}" alt="${escapeHtml(m.title)}" loading="lazy" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">`
                 : `<div class="absolute inset-0 bg-gradient-to-br from-slate-800 to-slate-950"></div>`
               }
               <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-black/30"></div>
@@ -818,18 +856,26 @@
                   : `<span class="w-5 h-5 rounded-full bg-black/55 border border-white/25 flex items-center justify-center text-white/80 text-xs">＋</span>`
                 }
               </div>
-              <div class="relative p-2.5">
-                <div class="font-serif font-bold text-xs text-cream leading-snug line-clamp-2 drop-shadow">${escapeHtml(m.title)}</div>
+              <div class="relative p-2.5 flex items-end justify-between gap-1.5">
+                <div class="font-serif font-bold text-xs text-cream leading-snug line-clamp-2 drop-shadow flex-1">${escapeHtml(m.title)}</div>
+                <button type="button" data-info-id="${escapeHtml(m.id)}" title="詳細を見る" aria-label="詳細を見る"
+                  class="shrink-0 w-6 h-6 rounded-full bg-black/70 hover:bg-gold hover:text-obsidian text-cream/90 border border-white/20 flex items-center justify-center text-[11px] font-bold transition-colors">
+                  i
+                </button>
               </div>
-            </button>
+            </div>
           `;
         }).join('');
 
-        const hasMore = state.useServerApi && Boolean(state.nextPage);
+        const isIndexActive = state.indexMode !== 'all' && Boolean(state.indexChar);
+        const indexKey = isIndexActive ? `${state.indexMode}:${state.indexChar}` : '';
+        const hasMore = isIndexActive
+          ? (state.useServerApi && Boolean(state.indexNextPageCache[indexKey]))
+          : (state.useServerApi && Boolean(state.nextPage));
         document.getElementById('load-more-wrap').classList.toggle('hidden', !hasMore);
-        document.getElementById('load-more-label').textContent = state.lastMode === 'search'
-          ? 'もっと見る（さらに最大60件）'
-          : 'もっと見る（さらに100件読み込む）';
+        document.getElementById('load-more-label').textContent = isIndexActive
+          ? `「${state.indexMode === 'kana' ? state.indexChar + '行' : state.indexChar}」をもっと見る`
+          : (state.lastMode === 'search' ? 'もっと見る（さらに最大60件）' : 'もっと見る（さらに100件読み込む）');
       }
 
       function renderControlsState() {
@@ -860,12 +906,18 @@
             const m = state.movieCache[slot.movieId];
             if (!m) return '';
             return `
-              <button type="button" data-slot-index="${idx}"
-                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surfaceLight hover:bg-white/10 border border-white/10 text-xs text-cream transition-colors max-w-[170px]">
-                <span class="text-gold font-bold">#${idx + 1}</span>
-                <span class="truncate">${escapeHtml(m.title)}</span>
-                <i data-lucide="sliders-horizontal" class="w-3 h-3 text-muted shrink-0"></i>
-              </button>
+              <div draggable="true" data-slot-pill="${idx}"
+                class="slot-pill inline-flex items-center gap-1 pl-2 pr-1 py-1 rounded-lg bg-surfaceLight hover:bg-white/10 border border-white/15 text-xs text-cream transition-all select-none cursor-grab active:cursor-grabbing max-w-[195px]">
+                <span class="text-muted/70 text-[11px] shrink-0" title="ドラッグで移動">⋮⋮</span>
+                <button type="button" data-slot-index="${idx}" class="inline-flex items-center gap-1 min-w-0 text-left">
+                  <span class="text-gold font-bold shrink-0">#${idx + 1}</span>
+                  <span class="truncate">${escapeHtml(m.title)}</span>
+                </button>
+                <button type="button" data-quick-remove="${idx}" title="削除" aria-label="削除"
+                  class="ml-0.5 w-5 h-5 rounded-md hover:bg-red-500/25 text-muted hover:text-red-300 flex items-center justify-center text-sm leading-none shrink-0 transition-colors">
+                  ×
+                </button>
+              </div>
             `;
           }).join('');
         }
@@ -1199,11 +1251,20 @@
         });
       }
 
+      async function copyPngToClipboard(blob) {
+        if (!blob || !navigator.clipboard || !window.ClipboardItem) return false;
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+          return true;
+        } catch (err) {
+          return false;
+        }
+      }
+
       async function shareToX() {
         const canvas = document.getElementById('share-canvas');
-        const fullText = buildShareText(true);
-        const title = state.cardTitle.trim() || LAYOUT_CONFIG[state.layout].defaultTitle;
-
+        const textOnly = buildShareText(false);
+        const siteUrl = buildShareUrl();
         let blob = null;
         try {
           blob = await canvasToPngBlob(canvas);
@@ -1211,7 +1272,31 @@
           blob = null;
         }
 
-        // 1. Mobile / OS Share Sheet with native PNG file attached
+        const copiedImage = await copyPngToClipboard(blob);
+        if (!copiedImage && blob) {
+          downloadCanvasPng();
+        }
+
+        const intentUrl = siteUrl
+          ? `https://twitter.com/intent/tweet?text=${encodeURIComponent(textOnly)}&url=${encodeURIComponent(siteUrl)}`
+          : `https://twitter.com/intent/tweet?text=${encodeURIComponent(textOnly)}`;
+        window.open(intentUrl, '_blank', 'noopener,noreferrer');
+        showToast(copiedImage
+          ? '画像をコピーしました！Xの画面で貼り付け（Ctrl+V / ⌘+V）してください'
+          : '画像を保存しました！開いたXの投稿画面に添付してください');
+      }
+
+      async function shareOther() {
+        const canvas = document.getElementById('share-canvas');
+        const fullText = buildShareText(true);
+        const title = state.cardTitle.trim() || LAYOUT_CONFIG[state.layout].defaultTitle;
+        let blob = null;
+        try {
+          blob = await canvasToPngBlob(canvas);
+        } catch (err) {
+          blob = null;
+        }
+
         if (blob && navigator.share && navigator.canShare) {
           try {
             const file = new File([blob], `my-life-changing-movies-${state.layout}.png`, { type: 'image/png' });
@@ -1224,26 +1309,22 @@
           }
         }
 
-        // 2. Desktop: Copy PNG image to clipboard + open X compose window
-        let copiedImage = false;
-        if (blob && navigator.clipboard && window.ClipboardItem) {
+        if (navigator.share) {
           try {
-            await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-            copiedImage = true;
+            await navigator.share({ title, text: fullText, url: buildShareUrl() || undefined });
+            return;
           } catch (err) {
-            copiedImage = false;
+            if (err && err.name === 'AbortError') return;
           }
         }
 
-        if (!copiedImage && blob) {
+        const copiedImage = await copyPngToClipboard(blob);
+        if (copiedImage) {
+          showToast('PNG画像をクリップボードにコピーしました（SNSへ貼り付けできます）');
+        } else {
           downloadCanvasPng();
+          copyShareText();
         }
-
-        const intentUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(fullText)}`;
-        window.open(intentUrl, '_blank', 'noopener,noreferrer');
-        showToast(copiedImage
-          ? '画像をコピーしました！Xの投稿画面で Ctrl+V（⌘+V）で貼り付けてください'
-          : '画像を保存しました！開いたXの投稿画面に添付してください');
       }
 
       function resizeUploadedImage(file, callback) {
@@ -1337,17 +1418,24 @@
         loadMovieList('search', q);
       });
 
-      async function loadIndexMovies(group, ch) {
+      async function loadIndexMovies(group, ch, page, append) {
         if (!state.useServerApi || !ch) return;
         const cacheKey = `${group}:${ch}`;
-        if (state.indexFetchedCache[cacheKey]) {
+        const targetPage = page || 1;
+        if (!append && state.indexFetchedCache[cacheKey]) {
           renderResults();
           return;
         }
         const label = group === 'kana' ? `${ch}行` : ch;
-        setStatus(`TMDBから「${label}」の作品を検索中...`, true);
+        if (append) {
+          state.isLoadingMore = true;
+          document.getElementById('load-more-spinner').classList.remove('hidden');
+          document.getElementById('btn-load-more').disabled = true;
+        } else {
+          setStatus(`TMDBから「${label}」の作品を読み込み中...`, true);
+        }
         try {
-          const params = new URLSearchParams({ mode: 'index', group, char: ch });
+          const params = new URLSearchParams({ mode: 'index', group, char: ch, page: String(targetPage) });
           const res = await fetch(`/api/search?${params.toString()}`);
           if (!res.ok) throw new Error('INDEX_HTTP_' + res.status);
           const data = await res.json();
@@ -1357,13 +1445,28 @@
             originalTitle: m.originalTitle || '',
             director: '',
             year: m.year || '',
-            posterUrl: m.posterPath ? `/api/poster?path=${encodeURIComponent(m.posterPath)}` : ''
+            overview: m.overview || '',
+            voteAverage: m.voteAverage || null,
+            posterUrl: m.posterPath ? `/api/poster?path=${encodeURIComponent(m.posterPath)}` : '',
+            thumbUrl: m.posterPath ? `/api/poster?path=${encodeURIComponent(m.posterPath)}&size=thumb` : ''
           }));
           items.forEach(m => { state.movieCache[m.id] = m; });
-          state.indexFetchedCache[cacheKey] = items;
+          if (append && Array.isArray(state.indexFetchedCache[cacheKey])) {
+            const seen = new Set(state.indexFetchedCache[cacheKey].map(x => x.id));
+            items.forEach(m => {
+              if (!seen.has(m.id)) state.indexFetchedCache[cacheKey].push(m);
+            });
+          } else {
+            state.indexFetchedCache[cacheKey] = items;
+          }
+          state.indexNextPageCache[cacheKey] = data.nextPage || null;
           renderResults();
         } catch (err) {
           renderResults();
+        } finally {
+          state.isLoadingMore = false;
+          document.getElementById('load-more-spinner').classList.add('hidden');
+          document.getElementById('btn-load-more').disabled = false;
         }
       }
 
@@ -1396,14 +1499,71 @@
       });
 
       document.getElementById('btn-load-more').addEventListener('click', () => {
-        if (state.isLoadingMore || !state.nextPage) return;
+        if (state.isLoadingMore) return;
+        if (state.indexMode !== 'all' && state.indexChar) {
+          const key = `${state.indexMode}:${state.indexChar}`;
+          const np = state.indexNextPageCache[key];
+          if (np) loadIndexMovies(state.indexMode, state.indexChar, np, true);
+          return;
+        }
+        if (!state.nextPage) return;
         loadMovieList(state.lastMode, state.lastQuery, state.nextPage, true);
       });
 
+      function openMovieInfoModal(movieId) {
+        const m = state.movieCache[movieId];
+        if (!m) return;
+        state.activeInfoMovieId = movieId;
+        const posterWrap = document.getElementById('info-poster-wrap');
+        const imgSrc = m.posterUrl || m.thumbUrl || '';
+        posterWrap.innerHTML = imgSrc
+          ? `<img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(m.title)}" class="w-full h-full object-cover">`
+          : `<div class="w-full h-full bg-gradient-to-br from-slate-800 to-slate-950"></div>`;
+        document.getElementById('info-title').textContent = m.title;
+        document.getElementById('info-original').textContent = m.originalTitle && m.originalTitle !== m.title ? m.originalTitle : '';
+        document.getElementById('info-year').textContent = m.year ? `${m.year}年公開` : '公開年不明';
+        const ratingEl = document.getElementById('info-rating');
+        if (m.voteAverage) {
+          ratingEl.textContent = `TMDB ★ ${m.voteAverage}`;
+          ratingEl.classList.remove('hidden');
+        } else {
+          ratingEl.classList.add('hidden');
+        }
+        document.getElementById('info-overview').textContent = m.overview
+          ? m.overview
+          : '日本語のあらすじ情報はまだ登録されていません。';
+        const isSelected = state.selected.slice(0, getMaxSlots()).some(s => s.movieId === movieId);
+        document.getElementById('btn-info-toggle-pick').textContent = isSelected ? '選択から外す' : 'この映画を選ぶ';
+        document.getElementById('modal-movie-info').classList.remove('hidden');
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      function closeMovieInfoModal() {
+        document.getElementById('modal-movie-info').classList.add('hidden');
+        state.activeInfoMovieId = null;
+      }
+
+      document.getElementById('btn-close-movie-info').addEventListener('click', closeMovieInfoModal);
+      document.getElementById('btn-info-close-bottom').addEventListener('click', closeMovieInfoModal);
+      document.getElementById('modal-movie-info').addEventListener('click', (e) => {
+        if (e.target.id === 'modal-movie-info') closeMovieInfoModal();
+      });
+      document.getElementById('btn-info-toggle-pick').addEventListener('click', () => {
+        if (!state.activeInfoMovieId) return;
+        togglePickMovie(state.activeInfoMovieId);
+        closeMovieInfoModal();
+      });
+
       document.getElementById('results-grid').addEventListener('click', (e) => {
-        const btn = e.target.closest('button[data-pick-id]');
-        if (!btn) return;
-        togglePickMovie(btn.getAttribute('data-pick-id'));
+        const infoBtn = e.target.closest('button[data-info-id]');
+        if (infoBtn) {
+          e.stopPropagation();
+          openMovieInfoModal(infoBtn.getAttribute('data-info-id'));
+          return;
+        }
+        const card = e.target.closest('[data-pick-id]');
+        if (!card) return;
+        togglePickMovie(card.getAttribute('data-pick-id'));
       });
 
       document.getElementById('btn-clear-all').addEventListener('click', () => {
@@ -1465,10 +1625,105 @@
         renderCanvas();
       });
 
-      document.getElementById('selected-slots-list').addEventListener('click', (e) => {
+      function reorderSlots(fromIdx, toIdx) {
+        if (fromIdx === null || toIdx === null || fromIdx === toIdx) return;
+        if (fromIdx < 0 || toIdx < 0 || fromIdx >= state.selected.length || toIdx >= state.selected.length) return;
+        const [moved] = state.selected.splice(fromIdx, 1);
+        state.selected.splice(toIdx, 0, moved);
+        saveState();
+        renderAll();
+      }
+
+      const slotsEl = document.getElementById('selected-slots-list');
+      slotsEl.addEventListener('click', (e) => {
+        const rmBtn = e.target.closest('button[data-quick-remove]');
+        if (rmBtn) {
+          e.stopPropagation();
+          const idx = Number(rmBtn.getAttribute('data-quick-remove'));
+          if (idx >= 0 && idx < state.selected.length) {
+            state.selected.splice(idx, 1);
+            saveState();
+            renderAll();
+          }
+          return;
+        }
         const btn = e.target.closest('button[data-slot-index]');
         if (!btn) return;
         openSlotModal(Number(btn.getAttribute('data-slot-index')));
+      });
+
+      // Desktop HTML5 Drag & Drop
+      slotsEl.addEventListener('dragstart', (e) => {
+        const pill = e.target.closest('.slot-pill');
+        if (!pill) return;
+        state.dragSourceIdx = Number(pill.getAttribute('data-slot-pill'));
+        pill.classList.add('opacity-50', 'ring-2', 'ring-gold');
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', String(state.dragSourceIdx));
+        }
+      });
+
+      slotsEl.addEventListener('dragover', (e) => {
+        const pill = e.target.closest('.slot-pill');
+        if (!pill) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+        slotsEl.querySelectorAll('.slot-pill').forEach(el => el.classList.remove('border-gold'));
+        pill.classList.add('border-gold');
+      });
+
+      slotsEl.addEventListener('drop', (e) => {
+        const pill = e.target.closest('.slot-pill');
+        if (!pill) return;
+        e.preventDefault();
+        const targetIdx = Number(pill.getAttribute('data-slot-pill'));
+        const fromIdx = state.dragSourceIdx;
+        state.dragSourceIdx = null;
+        reorderSlots(fromIdx, targetIdx);
+      });
+
+      slotsEl.addEventListener('dragend', () => {
+        state.dragSourceIdx = null;
+        slotsEl.querySelectorAll('.slot-pill').forEach(el => el.classList.remove('opacity-50', 'ring-2', 'ring-gold', 'border-gold'));
+      });
+
+      // Mobile Touch Drag & Drop
+      let touchDragIdx = null;
+      let touchHoverIdx = null;
+      let touchMoved = false;
+
+      slotsEl.addEventListener('touchstart', (e) => {
+        if (e.target.closest('button[data-quick-remove]')) return;
+        const pill = e.target.closest('.slot-pill');
+        if (!pill) return;
+        touchDragIdx = Number(pill.getAttribute('data-slot-pill'));
+        touchHoverIdx = touchDragIdx;
+        touchMoved = false;
+      }, { passive: true });
+
+      slotsEl.addEventListener('touchmove', (e) => {
+        if (touchDragIdx === null || !e.touches || !e.touches[0]) return;
+        touchMoved = true;
+        e.preventDefault();
+        const t = e.touches[0];
+        const hit = document.elementFromPoint(t.clientX, t.clientY);
+        const targetPill = hit ? hit.closest('.slot-pill') : null;
+        slotsEl.querySelectorAll('.slot-pill').forEach(el => el.classList.remove('ring-2', 'ring-gold'));
+        if (targetPill) {
+          touchHoverIdx = Number(targetPill.getAttribute('data-slot-pill'));
+          targetPill.classList.add('ring-2', 'ring-gold');
+        }
+      }, { passive: false });
+
+      slotsEl.addEventListener('touchend', () => {
+        if (touchDragIdx !== null && touchMoved && touchHoverIdx !== null && touchHoverIdx !== touchDragIdx) {
+          reorderSlots(touchDragIdx, touchHoverIdx);
+        }
+        touchDragIdx = null;
+        touchHoverIdx = null;
+        touchMoved = false;
+        slotsEl.querySelectorAll('.slot-pill').forEach(el => el.classList.remove('ring-2', 'ring-gold'));
       });
 
       document.getElementById('btn-open-custom').addEventListener('click', () => openCustomModal(document.getElementById('input-search').value.trim()));
@@ -1581,12 +1836,14 @@
       document.getElementById('btn-download-png').addEventListener('click', downloadCanvasPng);
       document.getElementById('btn-header-download').addEventListener('click', downloadCanvasPng);
       document.getElementById('btn-share-x').addEventListener('click', shareToX);
+      document.getElementById('btn-share-other').addEventListener('click', shareOther);
       document.getElementById('btn-copy-text').addEventListener('click', copyShareText);
 
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
           closeCustomModal();
           closeSlotModal();
+          closeMovieInfoModal();
         }
       });
 

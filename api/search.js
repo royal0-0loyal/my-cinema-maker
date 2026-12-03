@@ -2,16 +2,16 @@
 // Supports:
 // - mode=top_rated / popular (up to 10 pages = 200 movies per request)
 // - mode=search (keyword search, up to 3 pages)
-// - mode=index (50-on kana row or A-Z prefix batch fetch from TMDB, sorted by popularity)
+// - mode=index (50-on kana row or A-Z paginated deep fetch from TMDB, ~200+ movies per batch)
 
 const KANA_GROUPS = {
-  'あ': { chars: 'あいうえおぁぃぅぇぉゔ', seeds: ['ア', 'イ', 'ウ', 'エ', 'オ', 'あ', 'い'] },
+  'あ': { chars: 'あいうえおぁぃぅぇぉゔ', seeds: ['ア', 'イ', 'ウ', 'エ', 'オ', 'あ', 'い', 'う'] },
   'か': { chars: 'かきくけこがぎぐげご', seeds: ['カ', 'キ', 'ク', 'ケ', 'コ', 'ガ', 'グ', 'ゴ'] },
   'さ': { chars: 'さしすせそざじずぜぞ', seeds: ['サ', 'シ', 'ス', 'セ', 'ソ', 'ザ', 'ジ', 'ズ'] },
   'た': { chars: 'たちつてとだぢづでどっ', seeds: ['タ', 'チ', 'ツ', 'テ', 'ト', 'ダ', 'デ', 'ド'] },
-  'な': { chars: 'なにぬねの', seeds: ['ナ', 'ニ', 'ヌ', 'ネ', 'ノ', 'な', 'の'] },
+  'な': { chars: 'なにぬねの', seeds: ['ナ', 'ニ', 'ヌ', 'ネ', 'ノ', 'な', 'に', 'の'] },
   'は': { chars: 'はひふへほばびぶべぼぱぴぷぺぽ', seeds: ['ハ', 'ヒ', 'フ', 'ヘ', 'ホ', 'バ', 'ビ', 'ブ', 'パ', 'ピ'] },
-  'ま': { chars: 'まみむめも', seeds: ['マ', 'ミ', 'ム', 'メ', 'モ', 'ま', 'み'] },
+  'ま': { chars: 'まみむめも', seeds: ['マ', 'ミ', 'ム', 'メ', 'モ', 'ま', 'み', 'む'] },
   'や': { chars: 'やゆよゃゅょ', seeds: ['ヤ', 'ユ', 'ヨ', 'や', 'ゆ', 'よ'] },
   'ら': { chars: 'らりるれろ', seeds: ['ラ', 'リ', 'ル', 'レ', 'ロ', 'ら', 'り'] },
   'わ': { chars: 'わをんゎ', seeds: ['ワ', 'わ', 'ワン', 'ワー', 'ワイ', 'ウォ'] }
@@ -21,6 +21,18 @@ function toHiragana(str) {
   return String(str || '').normalize('NFKC').replace(/[\u30A1-\u30F6]/g, (ch) =>
     String.fromCharCode(ch.charCodeAt(0) - 0x60)
   );
+}
+
+function mapMovie(item) {
+  return {
+    id: item.id,
+    title: item.title || item.original_title || '無題',
+    originalTitle: item.original_title || '',
+    year: item.release_date ? item.release_date.slice(0, 4) : '',
+    posterPath: item.poster_path || '',
+    overview: item.overview || '',
+    voteAverage: typeof item.vote_average === 'number' ? Math.round(item.vote_average * 10) / 10 : null
+  };
 }
 
 export default async function handler(req, res) {
@@ -42,10 +54,11 @@ export default async function handler(req, res) {
 
   const withKey = (url) => (isBearer ? url : `${url}&api_key=${encodeURIComponent(key)}`);
 
-  // ---- MODE: index (50-on kana or A-Z deep fetch) ----
+  // ---- MODE: index (50-on kana or A-Z paginated deep fetch) ----
   if (mode === 'index') {
     const group = String(req.query.group || '');
     const ch = String(req.query.char || '').trim();
+    const batchPage = Math.max(1, Math.min(5, parseInt(String(req.query.page || '1'), 10) || 1));
 
     try {
       let urls = [];
@@ -53,11 +66,12 @@ export default async function handler(req, res) {
 
       if (group === 'kana' && KANA_GROUPS[ch]) {
         const cfg = KANA_GROUPS[ch];
-        // Query page 1 & 2 for the main seeds (up to 12 parallel requests, cached 24h)
-        cfg.seeds.slice(0, 8).forEach((seed, idx) => {
-          urls.push(withKey(`https://api.themoviedb.org/3/search/movie?query=${encodeURIComponent(seed)}&language=ja-JP&include_adult=false&page=1`));
-          if (idx < 4) {
-            urls.push(withKey(`https://api.themoviedb.org/3/search/movie?query=${encodeURIComponent(seed)}&language=ja-JP&include_adult=false&page=2`));
+        // Each batchPage fetches 2 TMDB pages per seed (e.g. batch 1 -> pages 1-2, batch 2 -> pages 3-4)
+        const pStart = (batchPage - 1) * 2 + 1;
+        const pEnd = pStart + 1;
+        cfg.seeds.slice(0, 8).forEach((seed) => {
+          for (let p = pStart; p <= pEnd; p++) {
+            urls.push(withKey(`https://api.themoviedb.org/3/search/movie?query=${encodeURIComponent(seed)}&language=ja-JP&include_adult=false&page=${p}`));
           }
         });
         matcher = (item) => {
@@ -67,15 +81,18 @@ export default async function handler(req, res) {
       } else if (group === 'alpha' && (/^[A-Z]$/i.test(ch) || ch === '0-9')) {
         const upper = ch.toUpperCase();
         if (upper === '0-9') {
+          const p = batchPage;
           ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].forEach((d) => {
-            urls.push(withKey(`https://api.themoviedb.org/3/search/movie?query=${d}&language=ja-JP&include_adult=false&page=1`));
+            urls.push(withKey(`https://api.themoviedb.org/3/search/movie?query=${d}&language=ja-JP&include_adult=false&page=${p}`));
           });
           matcher = (item) => {
             const cands = [item.title || '', item.original_title || ''].map((s) => s.normalize('NFKC').trim());
             return cands.some((s) => /^[0-9]/.test(s));
           };
         } else {
-          for (let p = 1; p <= 6; p++) {
+          const pStart = (batchPage - 1) * 10 + 1;
+          const pEnd = pStart + 9;
+          for (let p = pStart; p <= pEnd; p++) {
             urls.push(withKey(`https://api.themoviedb.org/3/search/movie?query=${encodeURIComponent(upper)}&language=ja-JP&include_adult=false&page=${p}`));
           }
           matcher = (item) => {
@@ -110,20 +127,15 @@ export default async function handler(req, res) {
 
       matched.sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
 
-      const results = matched.slice(0, 120).map((item) => ({
-        id: item.id,
-        title: item.title || item.original_title || '無題',
-        originalTitle: item.original_title || '',
-        year: item.release_date ? item.release_date.slice(0, 4) : '',
-        posterPath: item.poster_path || ''
-      }));
+      const results = matched.slice(0, 240).map(mapMovie);
+      const hasMore = batchPage < 5 && results.length >= 15;
 
       res.setHeader('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800');
       return res.status(200).json({
         results,
-        page: 1,
-        nextPage: null,
-        totalPages: 1,
+        page: batchPage,
+        nextPage: hasMore ? batchPage + 1 : null,
+        totalPages: hasMore ? 5 : batchPage,
         totalResults: results.length
       });
     } catch (err) {
@@ -181,13 +193,7 @@ export default async function handler(req, res) {
       for (const item of list) {
         if (!item || !item.id || seen.has(item.id)) continue;
         seen.add(item.id);
-        results.push({
-          id: item.id,
-          title: item.title || item.original_title || '無題',
-          originalTitle: item.original_title || '',
-          year: item.release_date ? item.release_date.slice(0, 4) : '',
-          posterPath: item.poster_path || ''
-        });
+        results.push(mapMovie(item));
       }
     }
 

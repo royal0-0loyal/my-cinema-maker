@@ -1,5 +1,6 @@
 // Vercel Serverless Function: /api/poster
-// Same-origin proxy for TMDB official poster images so HTML5 Canvas PNG export works without CORS tainting.
+// Same-origin proxy for TMDB official poster images.
+// Supports ?size=thumb (w342 for fast grid thumbnails) and default (w500 for crisp PNG export).
 
 const VALID_PATH_RE = /^\/[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp)$/i;
 
@@ -13,7 +14,8 @@ export default async function handler(req, res) {
     return res.status(400).send('Invalid poster path');
   }
 
-  const targetUrl = `https://image.tmdb.org/t/p/w500${posterPath}`;
+  const size = req.query.size === 'thumb' ? 'w342' : 'w500';
+  const targetUrl = `https://image.tmdb.org/t/p/${size}${posterPath}`;
 
   try {
     const imgRes = await fetch(targetUrl);

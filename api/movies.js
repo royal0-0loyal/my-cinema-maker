@@ -1,5 +1,5 @@
 // Vercel Serverless Function: /api/movies
-// Fetches metadata for a list of TMDB movie IDs (used when opening a shared link /?m=...).
+// Fetches metadata for a list of TMDB movie IDs.
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -40,7 +40,9 @@ export default async function handler(req, res) {
           title: item.title || item.original_title || '無題',
           originalTitle: item.original_title || '',
           year: item.release_date ? item.release_date.slice(0, 4) : '',
-          posterPath: item.poster_path || ''
+          posterPath: item.poster_path || '',
+          overview: item.overview || '',
+          voteAverage: typeof item.vote_average === 'number' ? Math.round(item.vote_average * 10) / 10 : null
         };
       })
     );
