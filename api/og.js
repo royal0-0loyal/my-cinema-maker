@@ -75,8 +75,8 @@ async function fetchMovieMeta(tok, key) {
 export default async function handler(req) {
   const { searchParams } = new URL(req.url);
   const rawIds = (searchParams.get('m') || '').split(',').map((s) => s.trim()).filter((s) => /^t?\d+$/.test(s)).slice(0, 9);
-  const defaultTitle = rawIds.length <= 3 ? '人生を変えた映画 ベスト3' : (rawIds.length === 4 ? '人生を変えた映画 4選' : '人生を変えた映画 9選');
-  const title = (searchParams.get('t') || (rawIds.length ? defaultTitle : '人生を変えた映画')).slice(0, 36);
+  const defaultTitle = rawIds.length <= 3 ? '人生が変わった作品 ベスト3' : (rawIds.length === 4 ? '人生が変わった作品 4選' : '人生が変わった作品 9選');
+  const title = (searchParams.get('t') || (rawIds.length ? defaultTitle : '人生が変わった作品')).slice(0, 36);
   const handle = (searchParams.get('u') || '').slice(0, 28);
   const themeKey = searchParams.get('th') || 'gold';
   const th = THEMES[themeKey] || THEMES.gold;
@@ -86,7 +86,7 @@ export default async function handler(req) {
     ? (await Promise.all(rawIds.map((id) => fetchMovieMeta(id, key)))).filter(Boolean)
     : [];
 
-  const allText = `${title} ${handle} MY LIFE-CHANGING CINEMA #人生を変えた映画 by 0123456789`;
+  const allText = `${title} ${handle} MY LIFE-CHANGING WORKS #人生が変わった作品 by 0123456789`;
   const fontData = await fetchJapaneseFont(allText);
 
   const count = movies.length;
@@ -191,7 +191,7 @@ export default async function handler(req) {
         h(
           'div',
           { style: { display: 'flex', fontSize: '15px', color: th.accent, letterSpacing: '0.12em' } },
-          'MY LIFE-CHANGING CINEMA'
+          'MY LIFE-CHANGING WORKS'
         ),
         h(
           'div',
@@ -205,7 +205,7 @@ export default async function handler(req) {
         handle
           ? h('div', { style: { display: 'flex', fontSize: '18px', color: th.sub } }, `by ${handle}`)
           : null,
-        h('div', { style: { display: 'flex', fontSize: '18px', color: th.accent, marginTop: '2px' } }, '#人生を変えた映画')
+        h('div', { style: { display: 'flex', fontSize: '18px', color: th.accent, marginTop: '2px' } }, '#人生が変わった作品')
       )
     ),
     // Posters Area
@@ -247,7 +247,7 @@ export default async function handler(req) {
               color: th.sub
             }
           },
-          '好きな映画を選んで公式ポスターでシェアしよう'
+          '世界が変わった作品を公式ポスターでシェアしよう'
         ),
     // Footer
     h(
@@ -262,7 +262,7 @@ export default async function handler(req) {
         }
       },
       h('div', { style: { display: 'flex' } }, 'Data & Posters by TMDB'),
-      h('div', { style: { display: 'flex', color: th.accent } }, '人生を変えた映画メーカー')
+      h('div', { style: { display: 'flex', color: th.accent } }, '人生が変わった作品メーカー')
     )
   );
 
