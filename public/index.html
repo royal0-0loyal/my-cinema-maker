@@ -104,7 +104,49 @@
 
   <!-- Main Workspace -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <!-- Shared Showcase View (shown when opened via a shared URL ?m=...) -->
+    <section id="shared-view" class="hidden max-w-5xl mx-auto">
+      <div class="rounded-2xl bg-surface border border-gold/30 p-5 sm:p-8 shadow-2xl">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-white/10">
+          <div>
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-gold/15 border border-gold/35 text-gold-light text-[11px] font-semibold mb-2.5">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              <span id="shared-badge-label">シェアされた映画リスト</span>
+            </div>
+            <h2 id="shared-title" class="font-serif text-2xl sm:text-3xl font-bold text-cream leading-snug">人生を変えた映画</h2>
+            <p id="shared-handle" class="hidden text-xs sm:text-sm text-muted mt-1"></p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button id="btn-start-own-top" type="button" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-gold hover:bg-gold-light text-obsidian font-bold text-sm transition-colors shadow-lg shadow-gold/15">
+              <i data-lucide="wand-2" class="w-4 h-4"></i>
+              <span>自分も作る</span>
+            </button>
+          </div>
+        </div>
+
+        <p class="text-xs text-muted mt-4 mb-4">気になった映画をタップすると、あらすじや詳細リンク（TMDB・Filmarks・Google）を見られます。</p>
+
+        <div id="shared-loading" class="hidden py-12 text-center text-sm text-muted flex items-center justify-center gap-2">
+          <span class="w-4 h-4 rounded-full border-2 border-gold border-t-transparent spinner"></span>
+          <span>シェアされた映画リストを読み込み中...</span>
+        </div>
+
+        <div id="shared-poster-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 gap-3.5 sm:gap-5"></div>
+
+        <div class="mt-8 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-center gap-3">
+          <button id="btn-start-own-bottom" type="button" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl bg-gold hover:bg-gold-light text-obsidian font-bold text-sm sm:text-base transition-colors shadow-lg shadow-gold/15">
+            <i data-lucide="wand-2" class="w-4 h-4"></i>
+            <span>自分の「人生を変えた映画」を作る</span>
+          </button>
+          <button id="btn-remix-shared" type="button" class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-3.5 rounded-xl bg-surfaceLight hover:bg-white/10 border border-white/15 text-xs sm:text-sm text-cream transition-colors">
+            <i data-lucide="copy" class="w-4 h-4 text-gold"></i>
+            <span>このリストをベースに編集する</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <div id="maker-workspace" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
       <!-- Left Column: Movie Search & Browse (7 cols) -->
       <section class="lg:col-span-7 flex flex-col gap-4">
@@ -1249,7 +1291,23 @@
       }
 
       function buildShareUrl() {
-        return (window.location.origin && window.location.origin !== 'null') ? window.location.origin : '';
+        const origin = (window.location.origin && window.location.origin !== 'null') ? window.location.origin : '';
+        if (!origin) return '';
+        const max = getMaxSlots();
+        const tmdbIds = state.selected.slice(0, max)
+          .map(s => String(s.movieId || ''))
+          .filter(id => id.startsWith('tmdb-'))
+          .map(id => id.replace(/^tmdb-/, ''))
+          .filter(id => /^\d+$/.test(id));
+        if (tmdbIds.length === 0) return origin;
+        const params = new URLSearchParams();
+        params.set('m', tmdbIds.join(','));
+        params.set('l', state.layout);
+        params.set('th', state.theme);
+        const title = state.cardTitle.trim() || LAYOUT_CONFIG[state.layout].defaultTitle;
+        params.set('t', title);
+        if (state.userHandle.trim()) params.set('u', state.userHandle.trim());
+        return `${origin}/s?${params.toString()}`;
       }
 
       function shouldIncludeTitles() {
@@ -1652,8 +1710,11 @@
           ? m.overview
           : '日本語のあらすじ情報はまだ登録されていません。';
         document.getElementById('info-external-links').innerHTML = buildExternalLinksHtml(m);
+        const isSharedView = !document.getElementById('shared-view').classList.contains('hidden');
+        const pickBtn = document.getElementById('btn-info-toggle-pick');
+        pickBtn.classList.toggle('hidden', isSharedView);
         const isSelected = state.selected.slice(0, getMaxSlots()).some(s => s.movieId === movieId);
-        document.getElementById('btn-info-toggle-pick').textContent = isSelected ? '選択から外す' : 'この映画を選ぶ';
+        pickBtn.textContent = isSelected ? '選択から外す' : 'この映画を選ぶ';
         document.getElementById('modal-movie-info').classList.remove('hidden');
         if (window.lucide) window.lucide.createIcons();
       }
@@ -2061,47 +2122,116 @@
         }
       });
 
+      let sharedSnapshot = null;
+
+      function enterMakerMode(useSharedAsBase) {
+        if (useSharedAsBase && sharedSnapshot && sharedSnapshot.movies.length > 0) {
+          if (sharedSnapshot.layout && LAYOUT_CONFIG[sharedSnapshot.layout]) state.layout = sharedSnapshot.layout;
+          if (sharedSnapshot.theme && THEMES[sharedSnapshot.theme]) state.theme = sharedSnapshot.theme;
+          state.selected = sharedSnapshot.movies.map(m => ({ movieId: m.id, note: '', customImage: '' }));
+          saveState();
+        }
+        document.getElementById('shared-view').classList.add('hidden');
+        document.getElementById('maker-workspace').classList.remove('hidden');
+        document.getElementById('header-progress-badge').classList.remove('hidden');
+        document.getElementById('btn-header-download').classList.remove('hidden');
+        try {
+          if (window.history && window.history.replaceState) {
+            window.history.replaceState({}, '', '/');
+          }
+        } catch (err) {}
+        renderAll();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      document.getElementById('btn-start-own-top').addEventListener('click', () => enterMakerMode(false));
+      document.getElementById('btn-start-own-bottom').addEventListener('click', () => enterMakerMode(false));
+      document.getElementById('btn-remix-shared').addEventListener('click', () => enterMakerMode(true));
+
+      document.getElementById('shared-poster-grid').addEventListener('click', (e) => {
+        const card = e.target.closest('[data-shared-movie-id]');
+        if (!card) return;
+        openMovieInfoModal(card.getAttribute('data-shared-movie-id'));
+      });
+
       async function hydrateFromShareQuery() {
         const sp = new URLSearchParams(window.location.search);
         const rawM = sp.get('m');
         if (!rawM) return;
-        const l = sp.get('l');
-        const th = sp.get('th');
-        const t = sp.get('t');
-        const u = sp.get('u');
-        if (l && LAYOUT_CONFIG[l]) state.layout = l;
-        if (th && THEMES[th]) state.theme = th;
-        if (t) {
-          state.cardTitle = t;
-          state.titleTouched = true;
-        }
-        if (u) state.userHandle = u;
 
-        document.getElementById('input-card-title').value = state.cardTitle;
-        document.getElementById('input-user-handle').value = state.userHandle;
+        const l = sp.get('l') || 'grid9';
+        const th = sp.get('th') || 'gold';
+        const t = sp.get('t') || '人生を変えた映画';
+        const u = sp.get('u') || '';
+
+        // Switch to Shared Showcase View first
+        document.getElementById('maker-workspace').classList.add('hidden');
+        document.getElementById('shared-view').classList.remove('hidden');
+        document.getElementById('header-progress-badge').classList.add('hidden');
+        document.getElementById('btn-header-download').classList.add('hidden');
+        document.getElementById('shared-loading').classList.remove('hidden');
+
+        document.getElementById('shared-title').textContent = t;
+        const handleEl = document.getElementById('shared-handle');
+        if (u) {
+          handleEl.textContent = `選ばれた人：${u}`;
+          handleEl.classList.remove('hidden');
+        } else {
+          handleEl.classList.add('hidden');
+        }
 
         try {
           const res = await fetch(`/api/movies?ids=${encodeURIComponent(rawM)}`);
-          if (!res.ok) return;
+          if (!res.ok) throw new Error('API_ERR');
           const data = await res.json();
-          if (!data || !Array.isArray(data.results) || data.results.length === 0) return;
-          state.selected = [];
-          data.results.forEach(m => {
-            const movieObj = {
+          if (!data || !Array.isArray(data.results) || data.results.length === 0) throw new Error('EMPTY');
+
+          const sharedMovies = data.results.map(m => {
+            const obj = {
               id: 'tmdb-' + m.id,
               title: m.title,
               originalTitle: m.originalTitle || '',
               director: '',
               year: m.year || '',
-              posterUrl: m.posterPath ? `/api/poster?path=${encodeURIComponent(m.posterPath)}` : ''
+              overview: m.overview || '',
+              voteAverage: m.voteAverage || null,
+              posterUrl: m.posterPath ? `/api/poster?path=${encodeURIComponent(m.posterPath)}` : '',
+              thumbUrl: m.posterPath ? `/api/poster?path=${encodeURIComponent(m.posterPath)}&size=thumb` : ''
             };
-            state.movieCache[movieObj.id] = movieObj;
-            state.selected.push({ movieId: movieObj.id, note: '', customImage: '' });
+            state.movieCache[obj.id] = obj;
+            return obj;
           });
-          renderAll();
-          showToast('シェアされた映画リストを読み込みました');
+
+          sharedSnapshot = { layout: l, theme: th, title: t, handle: u, movies: sharedMovies };
+
+          const grid = document.getElementById('shared-poster-grid');
+          grid.className = sharedMovies.length <= 4
+            ? 'grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-3.5 sm:gap-5'
+            : 'grid grid-cols-2 sm:grid-cols-3 gap-3.5 sm:gap-5';
+
+          grid.innerHTML = sharedMovies.map((m, idx) => `
+            <div data-shared-movie-id="${escapeHtml(m.id)}" role="button" tabindex="0"
+              class="movie-tile group relative rounded-2xl overflow-hidden border border-white/15 hover:border-gold/70 aspect-[2/3] flex flex-col justify-end bg-surfaceLight cursor-pointer shadow-lg">
+              ${m.posterUrl
+                ? `<img src="${escapeHtml(m.posterUrl)}" alt="${escapeHtml(m.title)}" loading="lazy" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">`
+                : `<div class="absolute inset-0 bg-gradient-to-br from-slate-800 to-slate-950"></div>`
+              }
+              <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-black/25"></div>
+              <div class="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between">
+                <span class="px-2 py-0.5 rounded-md bg-gold text-obsidian font-bold text-xs shadow">#${String(idx + 1).padStart(2, '0')}</span>
+                ${m.year ? `<span class="px-1.5 py-0.5 rounded bg-black/65 text-[11px] text-cream/90">${escapeHtml(m.year)}</span>` : ''}
+              </div>
+              <div class="relative p-3">
+                <div class="font-serif font-bold text-sm sm:text-base text-cream leading-snug drop-shadow">${escapeHtml(m.title)}</div>
+                <div class="text-[11px] text-gold-light/90 mt-1">詳細を見る ↗</div>
+              </div>
+            </div>
+          `).join('');
+
+          document.getElementById('shared-loading').classList.add('hidden');
+          if (window.lucide) window.lucide.createIcons();
         } catch (err) {
-          // Ignore restore error
+          enterMakerMode(false);
         }
       }
 
