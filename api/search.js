@@ -176,9 +176,17 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Missing query parameter q' });
   }
 
+  const genreId = String(req.query.genre || '').replace(/[^0-9,]/g, '');
+  if (mode === 'genre' && !genreId) {
+    return res.status(400).json({ error: 'Missing query parameter genre' });
+  }
+
   const buildUrl = (p) => {
     let url = '';
-    if (mode === 'popular') {
+    if (mode === 'genre') {
+      const minV = media === 'tv' ? 20 : 50;
+      url = `https://api.themoviedb.org/3/discover/${media}?with_genres=${encodeURIComponent(genreId)}&sort_by=popularity.desc&vote_count.gte=${minV}&include_adult=false&language=ja-JP&page=${p}`;
+    } else if (mode === 'popular') {
       url = media === 'tv'
         ? `https://api.themoviedb.org/3/tv/popular?language=ja-JP&page=${p}`
         : `https://api.themoviedb.org/3/movie/popular?language=ja-JP&region=JP&page=${p}`;
