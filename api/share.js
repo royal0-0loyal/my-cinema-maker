@@ -35,7 +35,7 @@ export default async function handler(req, res) {
   const shareUrl = `${origin}/s${qs ? '?' + qs : ''}`;
   const appUrl = `/${qs ? '?' + qs : ''}`;
 
-  const pageTitle = u ? `${t} by ${u} | 人生が変わった作品メーカー` : `${t} | 人生が変わった作品メーカー`;
+  const pageTitle = u ? `${t} by ${u} | 人生が変わった映像作品メーカー` : `${t} | 人生が変わった映像作品メーカー`;
   const description = '選んだ映画・ドラマを公式ポスター入りの1枚の画像でシェア！自分だけのリストも作れます。';
 
   const html = `<!DOCTYPE html>

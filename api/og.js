@@ -269,7 +269,7 @@ export default async function handler(req) {
         }
       },
       h('div', { style: { display: 'flex' } }, 'Data & Posters by TMDB'),
-      h('div', { style: { display: 'flex', color: th.accent } }, '人生が変わった作品メーカー')
+      h('div', { style: { display: 'flex', color: th.accent } }, '人生が変わった映像作品メーカー')
     )
   );
 
