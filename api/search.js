@@ -35,6 +35,16 @@ function mapMovie(item) {
   };
 }
 
+const ADULT_KEYWORD_RE = /(アダルト|人妻|熟女|痴漢|巨乳|爆乳|中出し|性感|官能|エロ|無修正|風俗|ソープ|陵辱|露出|グラビア|イメージビデオ|av女優|裏ビデオ|porn|erotic|hentai|softcore|uncensored|milf|jav\b)/i;
+
+function isSafeMovie(item, minVotes) {
+  if (!item || !item.id || item.adult === true) return false;
+  if (minVotes > 0 && (Number(item.vote_count) || 0) < minVotes) return false;
+  const hay = `${item.title || ''} ${item.original_title || ''} ${item.overview || ''}`;
+  if (ADULT_KEYWORD_RE.test(hay)) return false;
+  return true;
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
     return res.status(405).json({ error: 'Method not allowed' });
@@ -119,6 +129,7 @@ export default async function handler(req, res) {
         if (!data || !Array.isArray(data.results)) continue;
         for (const item of data.results) {
           if (!item || !item.id || seen.has(item.id) || !item.poster_path) continue;
+          if (!isSafeMovie(item, 15)) continue;
           if (!matcher(item)) continue;
           seen.add(item.id);
           matched.push(item);
@@ -190,8 +201,10 @@ export default async function handler(req, res) {
     const results = [];
     for (const data of allPages) {
       const list = Array.isArray(data.results) ? data.results : [];
+      const minVotes = mode === 'search' ? 0 : 15;
       for (const item of list) {
         if (!item || !item.id || seen.has(item.id)) continue;
+        if (!isSafeMovie(item, minVotes)) continue;
         seen.add(item.id);
         results.push(mapMovie(item));
       }
