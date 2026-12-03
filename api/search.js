@@ -1,8 +1,5 @@
 // Vercel Serverless Function: /api/search
-// Supports:
-// - mode=top_rated / popular (up to 10 pages = 200 movies per request)
-// - mode=search (keyword search, up to 3 pages)
-// - mode=index (50-on kana row or A-Z paginated deep fetch from TMDB, ~200+ movies per batch)
+// Supports media=movie|tv across top_rated, popular, search, and index (50-on / A-Z).
 
 const KANA_GROUPS = {
   'あ': { chars: 'あいうえおぁぃぅぇぉゔ', seeds: ['ア', 'イ', 'ウ', 'エ', 'オ', 'あ', 'い', 'う'] },
@@ -17,30 +14,46 @@ const KANA_GROUPS = {
   'わ': { chars: 'わをんゎ', seeds: ['ワ', 'わ', 'ワン', 'ワー', 'ワイ', 'ウォ'] }
 };
 
+const ADULT_KEYWORD_RE = /(アダルト|人妻|熟女|痴漢|巨乳|爆乳|中出し|性感|官能|エロ|無修正|風俗|ソープ|陵辱|露出|グラビア|イメージビデオ|av女優|裏ビデオ|porn|erotic|hentai|softcore|uncensored|milf|jav\b)/i;
+
 function toHiragana(str) {
   return String(str || '').normalize('NFKC').replace(/[\u30A1-\u30F6]/g, (ch) =>
     String.fromCharCode(ch.charCodeAt(0) - 0x60)
   );
 }
 
-function mapMovie(item) {
+function getTitle(item, media) {
+  return media === 'tv'
+    ? (item.name || item.original_name || '無題')
+    : (item.title || item.original_title || '無題');
+}
+
+function getOriginalTitle(item, media) {
+  return media === 'tv' ? (item.original_name || '') : (item.original_title || '');
+}
+
+function getYear(item, media) {
+  const dateStr = media === 'tv' ? item.first_air_date : item.release_date;
+  return dateStr ? String(dateStr).slice(0, 4) : '';
+}
+
+function mapItem(item, media) {
   return {
     id: item.id,
-    title: item.title || item.original_title || '無題',
-    originalTitle: item.original_title || '',
-    year: item.release_date ? item.release_date.slice(0, 4) : '',
+    mediaType: media,
+    title: getTitle(item, media),
+    originalTitle: getOriginalTitle(item, media),
+    year: getYear(item, media),
     posterPath: item.poster_path || '',
     overview: item.overview || '',
     voteAverage: typeof item.vote_average === 'number' ? Math.round(item.vote_average * 10) / 10 : null
   };
 }
 
-const ADULT_KEYWORD_RE = /(アダルト|人妻|熟女|痴漢|巨乳|爆乳|中出し|性感|官能|エロ|無修正|風俗|ソープ|陵辱|露出|グラビア|イメージビデオ|av女優|裏ビデオ|porn|erotic|hentai|softcore|uncensored|milf|jav\b)/i;
-
-function isSafeMovie(item, minVotes) {
+function isSafeItem(item, media, minVotes) {
   if (!item || !item.id || item.adult === true) return false;
   if (minVotes > 0 && (Number(item.vote_count) || 0) < minVotes) return false;
-  const hay = `${item.title || ''} ${item.original_title || ''} ${item.overview || ''}`;
+  const hay = `${getTitle(item, media)} ${getOriginalTitle(item, media)} ${item.overview || ''}`;
   if (ADULT_KEYWORD_RE.test(hay)) return false;
   return true;
 }
@@ -55,13 +68,13 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'TMDB_API_KEY is not configured on the server.' });
   }
 
+  const media = req.query.media === 'tv' ? 'tv' : 'movie';
   const mode = String(req.query.mode || 'search');
   const q = String(req.query.q || '').trim();
   const isBearer = key.length > 40 || key.includes('.');
   const headers = isBearer
     ? { Authorization: `Bearer ${key}`, accept: 'application/json' }
     : { accept: 'application/json' };
-
   const withKey = (url) => (isBearer ? url : `${url}&api_key=${encodeURIComponent(key)}`);
 
   // ---- MODE: index (50-on kana or A-Z paginated deep fetch) ----
@@ -76,16 +89,15 @@ export default async function handler(req, res) {
 
       if (group === 'kana' && KANA_GROUPS[ch]) {
         const cfg = KANA_GROUPS[ch];
-        // Each batchPage fetches 2 TMDB pages per seed (e.g. batch 1 -> pages 1-2, batch 2 -> pages 3-4)
         const pStart = (batchPage - 1) * 2 + 1;
         const pEnd = pStart + 1;
         cfg.seeds.slice(0, 8).forEach((seed) => {
           for (let p = pStart; p <= pEnd; p++) {
-            urls.push(withKey(`https://api.themoviedb.org/3/search/movie?query=${encodeURIComponent(seed)}&language=ja-JP&include_adult=false&page=${p}`));
+            urls.push(withKey(`https://api.themoviedb.org/3/search/${media}?query=${encodeURIComponent(seed)}&language=ja-JP&include_adult=false&page=${p}`));
           }
         });
         matcher = (item) => {
-          const first = toHiragana(item.title || '').trim().charAt(0);
+          const first = toHiragana(getTitle(item, media)).trim().charAt(0);
           return cfg.chars.includes(first);
         };
       } else if (group === 'alpha' && (/^[A-Z]$/i.test(ch) || ch === '0-9')) {
@@ -93,22 +105,22 @@ export default async function handler(req, res) {
         if (upper === '0-9') {
           const p = batchPage;
           ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].forEach((d) => {
-            urls.push(withKey(`https://api.themoviedb.org/3/search/movie?query=${d}&language=ja-JP&include_adult=false&page=${p}`));
+            urls.push(withKey(`https://api.themoviedb.org/3/search/${media}?query=${d}&language=ja-JP&include_adult=false&page=${p}`));
           });
           matcher = (item) => {
-            const cands = [item.title || '', item.original_title || ''].map((s) => s.normalize('NFKC').trim());
+            const cands = [getTitle(item, media), getOriginalTitle(item, media)].map((s) => s.normalize('NFKC').trim());
             return cands.some((s) => /^[0-9]/.test(s));
           };
         } else {
           const pStart = (batchPage - 1) * 10 + 1;
           const pEnd = pStart + 9;
           for (let p = pStart; p <= pEnd; p++) {
-            urls.push(withKey(`https://api.themoviedb.org/3/search/movie?query=${encodeURIComponent(upper)}&language=ja-JP&include_adult=false&page=${p}`));
+            urls.push(withKey(`https://api.themoviedb.org/3/search/${media}?query=${encodeURIComponent(upper)}&language=ja-JP&include_adult=false&page=${p}`));
           }
           matcher = (item) => {
-            const orig = String(item.original_title || '').normalize('NFKC').trim();
+            const orig = getOriginalTitle(item, media).normalize('NFKC').trim();
             const cands = [
-              String(item.title || '').normalize('NFKC').trim(),
+              getTitle(item, media).normalize('NFKC').trim(),
               orig,
               orig.replace(/^(the|a|an)\s+/i, '')
             ].map((s) => s.toUpperCase());
@@ -123,13 +135,14 @@ export default async function handler(req, res) {
         urls.map((u) => fetch(u, { headers }).then((r) => (r.ok ? r.json() : null)).catch(() => null))
       );
 
+      const minVotes = media === 'tv' ? 10 : 15;
       const seen = new Set();
       const matched = [];
       for (const data of responses) {
         if (!data || !Array.isArray(data.results)) continue;
         for (const item of data.results) {
           if (!item || !item.id || seen.has(item.id) || !item.poster_path) continue;
-          if (!isSafeMovie(item, 15)) continue;
+          if (!isSafeItem(item, media, minVotes)) continue;
           if (!matcher(item)) continue;
           seen.add(item.id);
           matched.push(item);
@@ -138,7 +151,7 @@ export default async function handler(req, res) {
 
       matched.sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
 
-      const results = matched.slice(0, 240).map(mapMovie);
+      const results = matched.slice(0, 240).map((item) => mapItem(item, media));
       const hasMore = batchPage < 5 && results.length >= 15;
 
       res.setHeader('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800');
@@ -166,11 +179,13 @@ export default async function handler(req, res) {
   const buildUrl = (p) => {
     let url = '';
     if (mode === 'popular') {
-      url = `https://api.themoviedb.org/3/movie/popular?language=ja-JP&region=JP&page=${p}`;
+      url = media === 'tv'
+        ? `https://api.themoviedb.org/3/tv/popular?language=ja-JP&page=${p}`
+        : `https://api.themoviedb.org/3/movie/popular?language=ja-JP&region=JP&page=${p}`;
     } else if (mode === 'top_rated') {
-      url = `https://api.themoviedb.org/3/movie/top_rated?language=ja-JP&page=${p}`;
+      url = `https://api.themoviedb.org/3/${media}/top_rated?language=ja-JP&page=${p}`;
     } else {
-      url = `https://api.themoviedb.org/3/search/movie?query=${encodeURIComponent(q)}&language=ja-JP&include_adult=false&page=${p}`;
+      url = `https://api.themoviedb.org/3/search/${media}?query=${encodeURIComponent(q)}&language=ja-JP&include_adult=false&page=${p}`;
     }
     return withKey(url);
   };
@@ -197,16 +212,16 @@ export default async function handler(req, res) {
     const extraDatas = await Promise.all(extraPromises);
     const allPages = [firstData, ...extraDatas.filter(Boolean)];
 
+    const minVotes = mode === 'search' ? 0 : (media === 'tv' ? 10 : 15);
     const seen = new Set();
     const results = [];
     for (const data of allPages) {
       const list = Array.isArray(data.results) ? data.results : [];
-      const minVotes = mode === 'search' ? 0 : 15;
       for (const item of list) {
         if (!item || !item.id || seen.has(item.id)) continue;
-        if (!isSafeMovie(item, minVotes)) continue;
+        if (!isSafeItem(item, media, minVotes)) continue;
         seen.add(item.id);
-        results.push(mapMovie(item));
+        results.push(mapItem(item, media));
       }
     }
 

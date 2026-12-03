@@ -153,10 +153,16 @@
       <section class="lg:col-span-7 flex flex-col gap-4">
         <div class="rounded-2xl bg-surface border border-white/10 p-4 sm:p-5">
           <div class="flex flex-wrap items-center justify-between gap-2.5 mb-4">
-            <h2 class="text-sm sm:text-base font-bold text-cream flex items-center gap-2">
-              <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-gold text-obsidian text-xs font-bold">1</span>
-              <span>映画を選ぶ</span>
-            </h2>
+            <div class="flex items-center gap-2.5">
+              <h2 class="text-sm sm:text-base font-bold text-cream flex items-center gap-2">
+                <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-gold text-obsidian text-xs font-bold">1</span>
+                <span>作品を選ぶ</span>
+              </h2>
+              <div class="inline-flex rounded-lg bg-obsidian p-0.5 border border-gold/35" id="media-tabs">
+                <button type="button" data-media-tab="movie" class="media-tab-btn px-2.5 py-1 rounded-md text-xs font-semibold transition-colors">映画</button>
+                <button type="button" data-media-tab="tv" class="media-tab-btn px-2.5 py-1 rounded-md text-xs font-semibold transition-colors">ドラマ・TV</button>
+              </div>
+            </div>
 
             <div class="inline-flex rounded-xl bg-obsidian p-1 border border-white/10" id="browse-tabs">
               <button type="button" data-browse-tab="search" class="browse-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors">検索</button>
@@ -287,7 +293,7 @@
           <!-- Live Canvas Preview (Direct Drag & Drop to Swap Posters) -->
           <div class="canvas-shell rounded-xl border border-white/10 p-2.5 flex flex-col items-center justify-center mb-3.5">
             <canvas id="share-canvas" class="max-w-full h-auto rounded-lg shadow-2xl touch-none select-none cursor-grab active:cursor-grabbing"></canvas>
-            <span class="text-[11px] text-muted mt-2">ポスター画像を直接ドラッグ（指・マウス）で入れ替え・タップで編集できます</span>
+            <span class="text-[11px] text-muted mt-2">ポスターを直接ドラッグで入れ替え・下のゴミ箱へドロップで削除・タップで編集できます</span>
           </div>
 
           <!-- Selected Slots Quick Manager -->
@@ -522,6 +528,7 @@
 
       const state = {
         useServerApi: true,
+        mediaType: 'movie',
         browseTab: 'top_rated',
         movieCache: {},
         results: [],
@@ -657,6 +664,7 @@
       // ---- Backend Proxy API (/api/search & /api/poster) with automatic Apple iTunes fallback ----
       async function fetchMoviesFromServer(mode, query, page, pages) {
         const params = new URLSearchParams({
+          media: state.mediaType,
           mode,
           page: String(page || 1),
           pages: String(pages || (mode === 'search' ? 3 : 10))
@@ -667,7 +675,8 @@
         const data = await res.json();
         if (!data || !Array.isArray(data.results)) throw new Error('INVALID_RESPONSE');
         const items = data.results.map(m => ({
-          id: 'tmdb-' + m.id,
+          id: (m.mediaType === 'tv' ? 'tmdb-tv-' : 'tmdb-') + m.id,
+          mediaType: m.mediaType || state.mediaType,
           title: m.title,
           originalTitle: m.originalTitle || '',
           director: '',
@@ -768,7 +777,45 @@
       }
 
       // ---- UI Rendering ----
+      const QUICK_EXAMPLES = {
+        movie: [
+          { q: '千と千尋の神隠し', label: '千と千尋' },
+          { q: 'インターステラー', label: 'インターステラー' },
+          { q: 'ショーシャンクの空に', label: 'ショーシャンク' },
+          { q: '君の名は。', label: '君の名は。' },
+          { q: 'バック・トゥ・ザ・フューチャー', label: 'BTTF' },
+          { q: 'ラ・ラ・ランド', label: 'ラ・ラ・ランド' }
+        ],
+        tv: [
+          { q: 'ブレイキング・バッド', label: 'ブレイキング・バッド' },
+          { q: 'ストレンジャー・シングス', label: 'ストレンジャー・シングス' },
+          { q: '愛の不時着', label: '愛の不時着' },
+          { q: 'VIVANT', label: 'VIVANT' },
+          { q: 'ゲーム・オブ・スローンズ', label: 'GoT' },
+          { q: '進撃の巨人', label: '進撃の巨人' }
+        ]
+      };
+
+      function renderMediaTabs() {
+        document.querySelectorAll('#media-tabs .media-tab-btn').forEach(btn => {
+          const active = btn.getAttribute('data-media-tab') === state.mediaType;
+          btn.className = `media-tab-btn px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
+            active ? 'bg-gold text-obsidian' : 'text-muted hover:text-cream'
+          }`;
+        });
+        const input = document.getElementById('input-search');
+        input.placeholder = state.mediaType === 'tv'
+          ? 'ドラマ・TVアニメのタイトルで検索（例：ブレイキング・バッド、VIVANT、愛の不時着）'
+          : '映画タイトルを入力して検索（例：インターステラー、千と千尋、タイタニック）';
+        const chipsEl = document.getElementById('quick-chips');
+        const list = QUICK_EXAMPLES[state.mediaType] || QUICK_EXAMPLES.movie;
+        chipsEl.innerHTML = '<span class="text-[11px] text-muted mr-0.5">例:</span>' + list.map(item =>
+          `<button type="button" data-q="${escapeHtml(item.q)}" class="px-2 py-0.5 rounded-full bg-obsidian hover:bg-white/10 border border-white/10 text-[11px] text-cream/85 transition-colors">${escapeHtml(item.label)}</button>`
+        ).join('');
+      }
+
       function renderBrowseTabs() {
+        renderMediaTabs();
         document.querySelectorAll('#browse-tabs .browse-tab-btn').forEach(btn => {
           const active = btn.getAttribute('data-browse-tab') === state.browseTab;
           btn.className = `browse-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
@@ -824,7 +871,7 @@
       function getDisplayedResults() {
         let base = state.results;
         if (state.indexMode !== 'all' && state.indexChar) {
-          const cacheKey = `${state.indexMode}:${state.indexChar}`;
+          const cacheKey = `${state.mediaType}:${state.indexMode}:${state.indexChar}`;
           const fetched = state.indexFetchedCache[cacheKey] || [];
           const seen = new Set();
           const merged = [];
@@ -935,7 +982,7 @@
         }).join('');
 
         const isIndexActive = state.indexMode !== 'all' && Boolean(state.indexChar);
-        const indexKey = isIndexActive ? `${state.indexMode}:${state.indexChar}` : '';
+        const indexKey = isIndexActive ? `${state.mediaType}:${state.indexMode}:${state.indexChar}` : '';
         const hasMore = isIndexActive
           ? (state.useServerApi && Boolean(state.indexNextPageCache[indexKey]))
           : (state.useServerApi && Boolean(state.nextPage));
@@ -1241,7 +1288,9 @@
             ctx.fill();
             ctx.restore();
           }
-          if (hoverIdx !== -1 && hoverIdx !== fromIdx && state.canvasSlotRects[hoverIdx]) {
+          const overTrash = Boolean(state.canvasDrag.overTrash);
+
+          if (!overTrash && hoverIdx !== -1 && hoverIdx !== fromIdx && state.canvasSlotRects[hoverIdx]) {
             const tr = state.canvasSlotRects[hoverIdx];
             ctx.save();
             ctx.strokeStyle = '#f5c86b';
@@ -1253,21 +1302,75 @@
             ctx.fill();
             ctx.restore();
           }
+
+          // Trash drop zone at bottom center of canvas
+          const trashRect = getCanvasTrashRect(cfg);
+          const tx = overTrash ? trashRect.x - 16 : trashRect.x;
+          const ty = overTrash ? trashRect.y - 6 : trashRect.y;
+          const twZone = overTrash ? trashRect.w + 32 : trashRect.w;
+          const thZone = overTrash ? trashRect.h + 12 : trashRect.h;
+
+          ctx.save();
+          ctx.fillStyle = overTrash ? 'rgba(239, 68, 68, 0.96)' : 'rgba(185, 28, 28, 0.88)';
+          drawRoundedRect(ctx, tx, ty, twZone, thZone, 18);
+          ctx.fill();
+          ctx.strokeStyle = overTrash ? '#ffffff' : 'rgba(255, 255, 255, 0.7)';
+          ctx.lineWidth = overTrash ? 4 : 2.5;
+          ctx.stroke();
+
+          // Draw crisp trash can icon + label
+          const iconX = tx + 44;
+          const iconY = ty + thZone / 2;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 3;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          // Lid
+          ctx.beginPath();
+          ctx.moveTo(iconX - 14, iconY - 10);
+          ctx.lineTo(iconX + 14, iconY - 10);
+          ctx.moveTo(iconX - 6, iconY - 10);
+          ctx.lineTo(iconX - 6, iconY - 15);
+          ctx.lineTo(iconX + 6, iconY - 15);
+          ctx.lineTo(iconX + 6, iconY - 10);
+          ctx.stroke();
+          // Bin body
+          ctx.beginPath();
+          ctx.moveTo(iconX - 11, iconY - 6);
+          ctx.lineTo(iconX - 8, iconY + 14);
+          ctx.lineTo(iconX + 8, iconY + 14);
+          ctx.lineTo(iconX + 11, iconY - 6);
+          ctx.stroke();
+          // Vertical lines inside bin
+          ctx.beginPath();
+          ctx.moveTo(iconX - 3, iconY - 2);
+          ctx.lineTo(iconX - 3, iconY + 9);
+          ctx.moveTo(iconX + 3, iconY - 2);
+          ctx.lineTo(iconX + 3, iconY + 9);
+          ctx.stroke();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.font = '700 24px Inter, "Hiragino Kaku Gothic ProN", sans-serif';
+          ctx.fillText(overTrash ? '離すと削除します' : 'ここにドロップで削除', iconX + 28, iconY + 1);
+          ctx.restore();
+
           // Floating ghost badge following pointer/finger
           const draggedSlot = state.selected[fromIdx];
           const draggedMovie = draggedSlot ? state.movieCache[draggedSlot.movieId] : null;
           if (draggedMovie) {
-            const label = `#${fromIdx + 1} ${draggedMovie.title}`;
+            const label = overTrash ? `削除：${draggedMovie.title}` : `#${fromIdx + 1} ${draggedMovie.title}`;
             ctx.save();
             ctx.font = '700 22px Inter, "Hiragino Kaku Gothic ProN", sans-serif';
             const tw = Math.min(360, ctx.measureText(label).width + 36);
             const thBox = 48;
             const gx = Math.max(20, Math.min(cfg.width - tw - 20, curX - tw / 2));
             const gy = Math.max(20, Math.min(cfg.height - thBox - 20, curY - thBox / 2));
-            ctx.fillStyle = 'rgba(229, 169, 60, 0.95)';
+            ctx.fillStyle = overTrash ? 'rgba(239, 68, 68, 0.96)' : 'rgba(229, 169, 60, 0.95)';
             drawRoundedRect(ctx, gx, gy, tw, thBox, 12);
             ctx.fill();
-            ctx.fillStyle = '#0b0c10';
+            ctx.fillStyle = overTrash ? '#ffffff' : '#0b0c10';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText(label, gx + tw / 2, gy + thBox / 2 + 1, tw - 20);
@@ -1312,9 +1415,12 @@
         const max = getMaxSlots();
         const tmdbIds = state.selected.slice(0, max)
           .map(s => String(s.movieId || ''))
-          .filter(id => id.startsWith('tmdb-'))
-          .map(id => id.replace(/^tmdb-/, ''))
-          .filter(id => /^\d+$/.test(id));
+          .map(id => {
+            if (id.startsWith('tmdb-tv-')) return 't' + id.replace(/^tmdb-tv-/, '');
+            if (id.startsWith('tmdb-')) return id.replace(/^tmdb-/, '');
+            return '';
+          })
+          .filter(tok => /^t?\d+$/.test(tok));
         if (tmdbIds.length === 0) return origin;
 
         const parts = [`m=${tmdbIds.join(',')}`];
@@ -1571,6 +1677,20 @@
       }
 
       // Event wiring
+      document.getElementById('media-tabs').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-media-tab]');
+        if (!btn) return;
+        const nextMedia = btn.getAttribute('data-media-tab');
+        if (nextMedia === state.mediaType) return;
+        state.mediaType = nextMedia;
+        state.indexMode = 'all';
+        state.indexChar = '';
+        if (state.browseTab === 'search') state.browseTab = 'top_rated';
+        renderBrowseTabs();
+        renderIndexControls();
+        loadMovieList(state.browseTab, '');
+      });
+
       document.getElementById('browse-tabs').addEventListener('click', (e) => {
         const btn = e.target.closest('button[data-browse-tab]');
         if (!btn) return;
@@ -1616,7 +1736,8 @@
 
       async function loadIndexMovies(group, ch, page, append) {
         if (!state.useServerApi || !ch) return;
-        const cacheKey = `${group}:${ch}`;
+        const media = state.mediaType;
+        const cacheKey = `${media}:${group}:${ch}`;
         const targetPage = page || 1;
         if (!append && state.indexFetchedCache[cacheKey]) {
           renderResults();
@@ -1631,12 +1752,13 @@
           setStatus(`TMDBから「${label}」の作品を読み込み中...`, true);
         }
         try {
-          const params = new URLSearchParams({ mode: 'index', group, char: ch, page: String(targetPage) });
+          const params = new URLSearchParams({ media, mode: 'index', group, char: ch, page: String(targetPage) });
           const res = await fetch(`/api/search?${params.toString()}`);
           if (!res.ok) throw new Error('INDEX_HTTP_' + res.status);
           const data = await res.json();
           const items = (data.results || []).map(m => ({
-            id: 'tmdb-' + m.id,
+            id: (m.mediaType === 'tv' ? 'tmdb-tv-' : 'tmdb-') + m.id,
+            mediaType: m.mediaType || media,
             title: m.title,
             originalTitle: m.originalTitle || '',
             director: '',
@@ -1697,7 +1819,7 @@
       document.getElementById('btn-load-more').addEventListener('click', () => {
         if (state.isLoadingMore) return;
         if (state.indexMode !== 'all' && state.indexChar) {
-          const key = `${state.indexMode}:${state.indexChar}`;
+          const key = `${state.mediaType}:${state.indexMode}:${state.indexChar}`;
           const np = state.indexNextPageCache[key];
           if (np) loadIndexMovies(state.indexMode, state.indexChar, np, true);
           return;
@@ -1709,20 +1831,21 @@
       function buildExternalLinksHtml(movie) {
         const links = [];
         const idStr = String(movie.id || '');
+        const isTv = idStr.startsWith('tmdb-tv-') || movie.mediaType === 'tv';
         if (idStr.startsWith('tmdb-')) {
-          const numId = idStr.replace(/^tmdb-/, '');
+          const numId = idStr.replace(/^tmdb-(tv-)?/, '');
           links.push({
             label: 'TMDBで詳細を見る',
-            url: `https://www.themoviedb.org/movie/${encodeURIComponent(numId)}?language=ja`
+            url: `https://www.themoviedb.org/${isTv ? 'tv' : 'movie'}/${encodeURIComponent(numId)}?language=ja`
           });
         }
         links.push({
           label: 'Filmarksで探す',
-          url: `https://filmarks.com/search/movies?q=${encodeURIComponent(movie.title || '')}`
+          url: `https://filmarks.com/search/${isTv ? 'dramas' : 'movies'}?q=${encodeURIComponent(movie.title || '')}`
         });
         links.push({
           label: 'Googleで配信・詳細を検索',
-          url: `https://www.google.com/search?q=${encodeURIComponent((movie.title || '') + ' 映画')}`
+          url: `https://www.google.com/search?q=${encodeURIComponent((movie.title || '') + (isTv ? ' ドラマ' : ' 映画'))}`
         });
         return links.map(l => `
           <a href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer"
@@ -1736,8 +1859,10 @@
       function renderProvidersHtml(data, movie) {
         const flat = Array.isArray(data.flatrate) ? data.flatrate : [];
         const rent = Array.isArray(data.rent) ? data.rent : [];
-        const numId = String((movie && movie.id) || '').replace(/^tmdb-/, '');
-        const tmdbWatchUrl = data.link || (numId ? `https://www.themoviedb.org/movie/${encodeURIComponent(numId)}/watch?locale=JP` : '');
+        const rawId = String((movie && movie.id) || '');
+        const isTv = rawId.startsWith('tmdb-tv-') || (movie && movie.mediaType === 'tv');
+        const numId = rawId.replace(/^tmdb-(tv-)?/, '');
+        const tmdbWatchUrl = data.link || (numId ? `https://www.themoviedb.org/${isTv ? 'tv' : 'movie'}/${encodeURIComponent(numId)}/watch?locale=JP` : '');
 
         if (flat.length === 0 && rent.length === 0) {
           return '<span class="text-xs text-muted">現在、日本の主な配信サービス情報は見つかりませんでした。</span>';
@@ -1777,17 +1902,19 @@
           return;
         }
         wrap.classList.remove('hidden');
-        const numId = idStr.replace(/^tmdb-/, '');
-        if (state.providerCache[numId]) {
-          body.innerHTML = renderProvidersHtml(state.providerCache[numId], movie);
+        const isTv = idStr.startsWith('tmdb-tv-') || movie.mediaType === 'tv';
+        const numId = idStr.replace(/^tmdb-(tv-)?/, '');
+        const cacheKey = `${isTv ? 'tv' : 'movie'}:${numId}`;
+        if (state.providerCache[cacheKey]) {
+          body.innerHTML = renderProvidersHtml(state.providerCache[cacheKey], movie);
           return;
         }
         body.innerHTML = '<span class="inline-flex items-center gap-1.5 text-xs text-muted"><span class="w-3 h-3 rounded-full border-2 border-gold border-t-transparent spinner"></span>配信サービスを確認中...</span>';
         try {
-          const res = await fetch(`/api/providers?id=${encodeURIComponent(numId)}`);
+          const res = await fetch(`/api/providers?id=${encodeURIComponent(numId)}&type=${isTv ? 'tv' : 'movie'}`);
           if (!res.ok) throw new Error('HTTP_' + res.status);
           const data = await res.json();
-          state.providerCache[numId] = data;
+          state.providerCache[cacheKey] = data;
           if (state.activeInfoMovieId === movie.id) {
             body.innerHTML = renderProvidersHtml(data, movie);
           }
@@ -2134,6 +2261,23 @@
         };
       }
 
+      function getCanvasTrashRect(cfg) {
+        const w = 380;
+        const h = 84;
+        return {
+          x: (cfg.width - w) / 2,
+          y: cfg.height - h - 22,
+          w,
+          h
+        };
+      }
+
+      function hitTestCanvasTrash(px, py) {
+        const cfg = LAYOUT_CONFIG[state.layout];
+        const r = getCanvasTrashRect(cfg);
+        return px >= r.x - 24 && px <= r.x + r.w + 24 && py >= r.y - 24 && py <= r.y + r.h + 24;
+      }
+
       function hitTestCanvasSlot(px, py) {
         for (const r of state.canvasSlotRects) {
           if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h) {
@@ -2190,18 +2334,26 @@
         if (state.canvasDrag.moved) {
           state.canvasDrag.curX = pt.x;
           state.canvasDrag.curY = pt.y;
-          state.canvasDrag.hoverIdx = hitTestCanvasSlot(pt.x, pt.y);
+          state.canvasDrag.overTrash = hitTestCanvasTrash(pt.x, pt.y);
+          state.canvasDrag.hoverIdx = state.canvasDrag.overTrash ? -1 : hitTestCanvasSlot(pt.x, pt.y);
           renderCanvas();
         }
       });
 
       function finishCanvasDrag(e) {
         if (!state.canvasDrag) return;
-        const { fromIdx, hoverIdx, moved } = state.canvasDrag;
+        const { fromIdx, hoverIdx, moved, overTrash } = state.canvasDrag;
         state.canvasDrag = null;
         try { shareCanvasEl.releasePointerCapture(e.pointerId); } catch (err) {}
         if (moved) {
-          if (hoverIdx !== -1 && hoverIdx !== fromIdx) {
+          if (overTrash) {
+            const removedSlot = state.selected[fromIdx];
+            const removedMovie = removedSlot ? state.movieCache[removedSlot.movieId] : null;
+            state.selected.splice(fromIdx, 1);
+            saveState();
+            renderAll();
+            if (removedMovie) showToast(`『${removedMovie.title}』を削除しました`);
+          } else if (hoverIdx !== -1 && hoverIdx !== fromIdx) {
             swapOrMoveCanvasSlots(fromIdx, hoverIdx);
           } else {
             renderCanvas();
@@ -2272,7 +2424,7 @@
         const rawM = sp.get('m');
         if (!rawM) return;
 
-        const idCount = rawM.split(',').filter(s => /^\d+$/.test(s.trim())).length;
+        const idCount = rawM.split(',').filter(s => /^t?\d+$/.test(s.trim())).length;
         const inferredL = inferLayoutFromCount(idCount);
         const l = (sp.get('l') && LAYOUT_CONFIG[sp.get('l')]) ? sp.get('l') : inferredL;
         const th = sp.get('th') || 'gold';
@@ -2303,7 +2455,8 @@
 
           const sharedMovies = data.results.map(m => {
             const obj = {
-              id: 'tmdb-' + m.id,
+              id: (m.mediaType === 'tv' ? 'tmdb-tv-' : 'tmdb-') + m.id,
+              mediaType: m.mediaType || 'movie',
               title: m.title,
               originalTitle: m.originalTitle || '',
               director: '',

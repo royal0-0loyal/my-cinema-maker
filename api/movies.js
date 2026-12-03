@@ -1,5 +1,5 @@
 // Vercel Serverless Function: /api/movies
-// Fetches metadata for a list of TMDB movie IDs.
+// Fetches metadata for TMDB movie IDs ("278") and TV IDs ("t1396").
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -11,13 +11,13 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'TMDB_API_KEY is not configured.' });
   }
 
-  const ids = String(req.query.ids || '')
+  const tokens = String(req.query.ids || '')
     .split(',')
     .map((s) => s.trim())
-    .filter((s) => /^\d+$/.test(s))
+    .filter((s) => /^t?\d+$/.test(s))
     .slice(0, 9);
 
-  if (ids.length === 0) {
+  if (tokens.length === 0) {
     return res.status(200).json({ results: [] });
   }
 
@@ -28,18 +28,22 @@ export default async function handler(req, res) {
 
   try {
     const fetched = await Promise.all(
-      ids.map(async (id) => {
+      tokens.map(async (tok) => {
+        const isTv = tok.startsWith('t');
+        const numId = isTv ? tok.slice(1) : tok;
+        const media = isTv ? 'tv' : 'movie';
         const url = isBearer
-          ? `https://api.themoviedb.org/3/movie/${id}?language=ja-JP`
-          : `https://api.themoviedb.org/3/movie/${id}?language=ja-JP&api_key=${encodeURIComponent(key)}`;
+          ? `https://api.themoviedb.org/3/${media}/${numId}?language=ja-JP`
+          : `https://api.themoviedb.org/3/${media}/${numId}?language=ja-JP&api_key=${encodeURIComponent(key)}`;
         const r = await fetch(url, { headers });
         if (!r.ok) return null;
         const item = await r.json();
         return {
           id: item.id,
-          title: item.title || item.original_title || '無題',
-          originalTitle: item.original_title || '',
-          year: item.release_date ? item.release_date.slice(0, 4) : '',
+          mediaType: media,
+          title: isTv ? (item.name || item.original_name || '無題') : (item.title || item.original_title || '無題'),
+          originalTitle: isTv ? (item.original_name || '') : (item.original_title || ''),
+          year: (isTv ? item.first_air_date : item.release_date) ? String(isTv ? item.first_air_date : item.release_date).slice(0, 4) : '',
           posterPath: item.poster_path || '',
           overview: item.overview || '',
           voteAverage: typeof item.vote_average === 'number' ? Math.round(item.vote_average * 10) / 10 : null
@@ -51,6 +55,6 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800');
     return res.status(200).json({ results });
   } catch (err) {
-    return res.status(502).json({ error: 'Failed to load movies' });
+    return res.status(502).json({ error: 'Failed to load items' });
   }
 }

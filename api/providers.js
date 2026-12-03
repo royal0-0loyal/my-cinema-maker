@@ -1,5 +1,5 @@
 // Vercel Serverless Function: /api/providers
-// Fetches Japan (JP) streaming availability (flatrate / rent) for a TMDB movie ID via JustWatch / TMDB.
+// Fetches Japan (JP) streaming availability for a TMDB movie or TV series.
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -12,14 +12,15 @@ export default async function handler(req, res) {
   }
 
   const id = String(req.query.id || '').trim();
+  const type = req.query.type === 'tv' ? 'tv' : 'movie';
   if (!/^\d+$/.test(id)) {
-    return res.status(400).json({ error: 'Invalid movie id' });
+    return res.status(400).json({ error: 'Invalid id' });
   }
 
   const isBearer = key.length > 40 || key.includes('.');
   const url = isBearer
-    ? `https://api.themoviedb.org/3/movie/${id}/watch/providers`
-    : `https://api.themoviedb.org/3/movie/${id}/watch/providers?api_key=${encodeURIComponent(key)}`;
+    ? `https://api.themoviedb.org/3/${type}/${id}/watch/providers`
+    : `https://api.themoviedb.org/3/${type}/${id}/watch/providers?api_key=${encodeURIComponent(key)}`;
   const headers = isBearer
     ? { Authorization: `Bearer ${key}`, accept: 'application/json' }
     : { accept: 'application/json' };

@@ -47,11 +47,14 @@ async function fetchJapaneseFont(text) {
   }
 }
 
-async function fetchMovieMeta(id, key) {
+async function fetchMovieMeta(tok, key) {
+  const isTv = tok.startsWith('t');
+  const numId = isTv ? tok.slice(1) : tok;
+  const media = isTv ? 'tv' : 'movie';
   const isBearer = key.length > 40 || key.includes('.');
   const url = isBearer
-    ? `https://api.themoviedb.org/3/movie/${id}?language=ja-JP`
-    : `https://api.themoviedb.org/3/movie/${id}?language=ja-JP&api_key=${encodeURIComponent(key)}`;
+    ? `https://api.themoviedb.org/3/${media}/${numId}?language=ja-JP`
+    : `https://api.themoviedb.org/3/${media}/${numId}?language=ja-JP&api_key=${encodeURIComponent(key)}`;
   const headers = isBearer
     ? { Authorization: `Bearer ${key}`, accept: 'application/json' }
     : { accept: 'application/json' };
@@ -61,7 +64,7 @@ async function fetchMovieMeta(id, key) {
     const d = await res.json();
     return {
       id: d.id,
-      title: d.title || d.original_title || '',
+      title: isTv ? (d.name || d.original_name || '') : (d.title || d.original_title || ''),
       posterUrl: d.poster_path ? `https://image.tmdb.org/t/p/w342${d.poster_path}` : ''
     };
   } catch (err) {
@@ -71,7 +74,7 @@ async function fetchMovieMeta(id, key) {
 
 export default async function handler(req) {
   const { searchParams } = new URL(req.url);
-  const rawIds = (searchParams.get('m') || '').split(',').map((s) => s.trim()).filter((s) => /^\d+$/.test(s)).slice(0, 9);
+  const rawIds = (searchParams.get('m') || '').split(',').map((s) => s.trim()).filter((s) => /^t?\d+$/.test(s)).slice(0, 9);
   const defaultTitle = rawIds.length <= 3 ? '人生を変えた映画 ベスト3' : (rawIds.length === 4 ? '人生を変えた映画 4選' : '人生を変えた映画 9選');
   const title = (searchParams.get('t') || (rawIds.length ? defaultTitle : '人生を変えた映画')).slice(0, 36);
   const handle = (searchParams.get('u') || '').slice(0, 28);

@@ -1,6 +1,5 @@
 // Vercel Serverless Function: /api/share (rewritten from /s)
-// Serves dynamic Open Graph & Twitter Card meta tags for X crawlers,
-// and redirects human visitors straight into the interactive app with the shared movies loaded.
+// Supports both movie IDs (278) and TV IDs (t1396) in ?m=...
 
 function escapeAttr(str) {
   return String(str || '')
@@ -15,7 +14,7 @@ export default async function handler(req, res) {
   const proto = req.headers['x-forwarded-proto'] || 'https';
   const origin = host ? `${proto}://${host}` : '';
 
-  const m = String(req.query.m || '').replace(/[^0-9,]/g, '').slice(0, 120);
+  const m = String(req.query.m || '').replace(/[^0-9t,]/g, '').slice(0, 140);
   const count = m ? m.split(',').filter(Boolean).length : 0;
   const inferredL = count <= 3 ? 'top3' : (count === 4 ? 'grid4' : 'grid9');
   const defaultTitles = { top3: '人生を変えた映画 ベスト3', grid4: '人生を変えた映画 4選', grid9: '人生を変えた映画 9選' };
@@ -37,7 +36,7 @@ export default async function handler(req, res) {
   const appUrl = `/${qs ? '?' + qs : ''}`;
 
   const pageTitle = u ? `${t} by ${u} | 人生を変えた映画メーカー` : `${t} | 人生を変えた映画メーカー`;
-  const description = '選んだ映画を公式ポスター入りの1枚の画像でシェア！自分だけの「人生を変えた映画」も作れます。';
+  const description = '選んだ映画・ドラマを公式ポスター入りの1枚の画像でシェア！自分だけのリストも作れます。';
 
   const html = `<!DOCTYPE html>
 <html lang="ja">
