@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>人生を変えた映画メーカー — 選んで画像にして共有しよう</title>
   <meta name="description" content="人生を変えた映画を選んで公式ポスター入りの1枚の画像にまとめ、XなどのSNSで共有できる無料メーカーです。">
+  <meta property="og:title" content="人生を変えた映画メーカー">
+  <meta property="og:description" content="好きな映画を選んで公式ポスター入りの1枚の画像にまとめてSNSで共有しよう。">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script>
@@ -286,7 +290,7 @@
               </button>
             </div>
             <div class="flex items-center justify-between px-3 py-1.5 rounded-xl bg-obsidian/60 border border-white/10">
-              <label for="toggle-include-url" class="text-[11px] text-muted cursor-pointer select-none">投稿文にサイトURLを含める（リンクカード無効化済み）</label>
+              <label for="toggle-include-url" class="text-[11px] text-muted cursor-pointer select-none">投稿文にサイトURLを含める</label>
               <input id="toggle-include-url" type="checkbox" checked class="w-3.5 h-3.5 accent-amber-400 cursor-pointer shrink-0 ml-2">
             </div>
             <button id="btn-copy-text" type="button" class="w-full py-2 px-3 rounded-xl bg-surfaceLight/60 hover:bg-white/10 border border-white/10 text-xs text-muted hover:text-cream flex items-center justify-center gap-1.5 transition-colors">
@@ -1239,7 +1243,7 @@
       }
 
       function buildShareUrl() {
-        return (window.location.origin && window.location.origin !== 'null') ? `${window.location.origin}/?ref=x` : '';
+        return (window.location.origin && window.location.origin !== 'null') ? window.location.origin : '';
       }
 
       function buildShareText(includeUrl) {
