@@ -5,10 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>人生を変えた映画メーカー — 選んで画像にして共有しよう</title>
   <meta name="description" content="人生を変えた映画を選んで公式ポスター入りの1枚の画像にまとめ、XなどのSNSで共有できる無料メーカーです。">
-  <meta property="og:title" content="人生を変えた映画メーカー">
-  <meta property="og:description" content="好きな映画を選んで公式ポスター入りの1枚の画像にまとめてSNSで共有しよう。">
-  <meta property="og:type" content="website">
-  <meta name="twitter:card" content="summary_large_image">
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script>
@@ -241,9 +237,10 @@
             </div>
           </div>
 
-          <!-- Live Canvas Preview -->
-          <div class="canvas-shell rounded-xl border border-white/10 p-2.5 flex items-center justify-center mb-3.5">
-            <canvas id="share-canvas" class="max-w-full h-auto rounded-lg shadow-2xl"></canvas>
+          <!-- Live Canvas Preview (Direct Drag & Drop to Swap Posters) -->
+          <div class="canvas-shell rounded-xl border border-white/10 p-2.5 flex flex-col items-center justify-center mb-3.5">
+            <canvas id="share-canvas" class="max-w-full h-auto rounded-lg shadow-2xl touch-none select-none cursor-grab active:cursor-grabbing"></canvas>
+            <span class="text-[11px] text-muted mt-2">ポスター画像を直接ドラッグ（指・マウス）で入れ替え・タップで編集できます</span>
           </div>
 
           <!-- Selected Slots Quick Manager -->
@@ -288,12 +285,16 @@
                 <span>その他でシェア</span>
               </button>
             </div>
+            <div class="flex items-center justify-between px-3 py-1.5 rounded-xl bg-obsidian/60 border border-white/10">
+              <label for="toggle-include-url" class="text-[11px] text-muted cursor-pointer select-none">投稿文にサイトURLを含める（リンクカード無効化済み）</label>
+              <input id="toggle-include-url" type="checkbox" checked class="w-3.5 h-3.5 accent-amber-400 cursor-pointer shrink-0 ml-2">
+            </div>
             <button id="btn-copy-text" type="button" class="w-full py-2 px-3 rounded-xl bg-surfaceLight/60 hover:bg-white/10 border border-white/10 text-xs text-muted hover:text-cream flex items-center justify-center gap-1.5 transition-colors">
               <i data-lucide="copy" class="w-3.5 h-3.5 text-gold"></i>
-              <span>投稿文とURLをコピー</span>
+              <span>投稿文をコピー</span>
             </button>
             <p class="text-[11px] text-muted text-center leading-relaxed">
-              「Xでシェア」は画像を自動コピーしてURL入り投稿画面を開きます（Ctrl+V / ⌘+V・長押し貼付で添付）。スマホで画像ごと直接XやLINEへ送る場合は「その他でシェア」も使えます。
+              「Xでシェア」は画像を自動コピーして投稿画面を開きます（Ctrl+V / ⌘+V・長押し貼付で添付）。スマホで画像ごと直接送る場合は「その他でシェア」も使えます。
             </p>
           </div>
         </div>
@@ -399,6 +400,7 @@
           <button id="btn-slot-remove" type="button" class="px-3 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-xs text-red-300">選択から外す</button>
         </div>
 
+        <div id="slot-external-links" class="flex flex-wrap items-center gap-2 pt-2 border-t border-white/10"></div>
         <div class="flex justify-end">
           <button id="btn-slot-save" type="button" class="px-4 py-2 rounded-xl bg-gold hover:bg-gold-light text-obsidian font-semibold text-xs">完了</button>
         </div>
@@ -425,7 +427,8 @@
             <p id="info-overview" class="mt-3 text-xs sm:text-sm text-cream/85 leading-relaxed whitespace-pre-line"></p>
           </div>
         </div>
-        <div class="mt-5 pt-4 border-t border-white/10 flex items-center justify-end gap-2">
+        <div id="info-external-links" class="mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center gap-2"></div>
+        <div class="mt-4 pt-3 border-t border-white/10 flex items-center justify-end gap-2">
           <button id="btn-info-close-bottom" type="button" class="px-3.5 py-2 rounded-xl bg-surfaceLight hover:bg-white/10 text-xs text-cream">閉じる</button>
           <button id="btn-info-toggle-pick" type="button" class="px-4 py-2 rounded-xl bg-gold hover:bg-gold-light text-obsidian font-semibold text-xs">この映画を選ぶ</button>
         </div>
@@ -472,6 +475,8 @@
         indexNextPageCache: {},
         activeInfoMovieId: null,
         dragSourceIdx: null,
+        canvasSlotRects: [],
+        canvasDrag: null,
         listSort: 'default',
         isLoadingMore: false,
         selected: [],
@@ -1020,11 +1025,13 @@
         const cellW = (gridWidth - gap * (cfg.cols - 1)) / cfg.cols;
         const cellH = (gridHeight - gap * (cfg.rows - 1)) / cfg.rows;
 
+        state.canvasSlotRects = [];
         for (let i = 0; i < cfg.max; i++) {
           const col = i % cfg.cols;
           const row = Math.floor(i / cfg.cols);
           const cx = padX + col * (cellW + gap);
           const cy = gridTop + row * (cellH + gap);
+          state.canvasSlotRects.push({ i, x: cx, y: cy, w: cellW, h: cellH });
 
           const slot = visibleSlots[i];
           const movie = slot ? state.movieCache[slot.movieId] : null;
@@ -1160,6 +1167,51 @@
         ctx.textAlign = 'right';
         ctx.font = '600 18px Inter, "Hiragino Kaku Gothic ProN", sans-serif';
         ctx.fillText('#人生を変えた映画', cfg.width - padX, footerY);
+
+        // Draw live drag-and-drop highlight overlay on canvas (only during active drag)
+        if (state.canvasDrag && state.canvasDrag.moved) {
+          const { fromIdx, hoverIdx, curX, curY } = state.canvasDrag;
+          const fromRect = state.canvasSlotRects[fromIdx];
+          if (fromRect) {
+            ctx.save();
+            ctx.fillStyle = 'rgba(11, 12, 16, 0.52)';
+            drawRoundedRect(ctx, fromRect.x, fromRect.y, fromRect.w, fromRect.h, 14);
+            ctx.fill();
+            ctx.restore();
+          }
+          if (hoverIdx !== -1 && hoverIdx !== fromIdx && state.canvasSlotRects[hoverIdx]) {
+            const tr = state.canvasSlotRects[hoverIdx];
+            ctx.save();
+            ctx.strokeStyle = '#f5c86b';
+            ctx.lineWidth = 8;
+            ctx.setLineDash([14, 10]);
+            drawRoundedRect(ctx, tr.x + 4, tr.y + 4, tr.w - 8, tr.h - 8, 14);
+            ctx.stroke();
+            ctx.fillStyle = 'rgba(229, 169, 60, 0.18)';
+            ctx.fill();
+            ctx.restore();
+          }
+          // Floating ghost badge following pointer/finger
+          const draggedSlot = state.selected[fromIdx];
+          const draggedMovie = draggedSlot ? state.movieCache[draggedSlot.movieId] : null;
+          if (draggedMovie) {
+            const label = `#${fromIdx + 1} ${draggedMovie.title}`;
+            ctx.save();
+            ctx.font = '700 22px Inter, "Hiragino Kaku Gothic ProN", sans-serif';
+            const tw = Math.min(360, ctx.measureText(label).width + 36);
+            const thBox = 48;
+            const gx = Math.max(20, Math.min(cfg.width - tw - 20, curX - tw / 2));
+            const gy = Math.max(20, Math.min(cfg.height - thBox - 20, curY - thBox / 2));
+            ctx.fillStyle = 'rgba(229, 169, 60, 0.95)';
+            drawRoundedRect(ctx, gx, gy, tw, thBox, 12);
+            ctx.fill();
+            ctx.fillStyle = '#0b0c10';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(label, gx + tw / 2, gy + thBox / 2 + 1, tw - 20);
+            ctx.restore();
+          }
+        }
       }
 
       function renderAll() {
@@ -1187,7 +1239,7 @@
       }
 
       function buildShareUrl() {
-        return (window.location.origin && window.location.origin !== 'null') ? window.location.origin : '';
+        return (window.location.origin && window.location.origin !== 'null') ? `${window.location.origin}/?ref=x` : '';
       }
 
       function buildShareText(includeUrl) {
@@ -1201,8 +1253,13 @@
         return `${title}\n\n${lines}\n\n#人生を変えた映画 #映画好きと繋がりたい${urlPart}`;
       }
 
+      function shouldIncludeUrl() {
+        const el = document.getElementById('toggle-include-url');
+        return Boolean(el && el.checked);
+      }
+
       function copyShareText() {
-        const text = buildShareText(true);
+        const text = buildShareText(shouldIncludeUrl());
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(text).then(() => showToast('投稿用テキストをコピーしました')).catch(() => fallbackCopy(text));
         } else {
@@ -1264,7 +1321,7 @@
       async function shareToX() {
         const canvas = document.getElementById('share-canvas');
         const textOnly = buildShareText(false);
-        const siteUrl = buildShareUrl();
+        const siteUrl = shouldIncludeUrl() ? buildShareUrl() : '';
         let blob = null;
         try {
           blob = await canvasToPngBlob(canvas);
@@ -1288,7 +1345,7 @@
 
       async function shareOther() {
         const canvas = document.getElementById('share-canvas');
-        const fullText = buildShareText(true);
+        const fullText = buildShareText(shouldIncludeUrl());
         const title = state.cardTitle.trim() || LAYOUT_CONFIG[state.layout].defaultTitle;
         let blob = null;
         try {
@@ -1311,7 +1368,7 @@
 
         if (navigator.share) {
           try {
-            await navigator.share({ title, text: fullText, url: buildShareUrl() || undefined });
+            await navigator.share({ title, text: fullText, url: shouldIncludeUrl() ? (buildShareUrl() || undefined) : undefined });
             return;
           } catch (err) {
             if (err && err.name === 'AbortError') return;
@@ -1376,6 +1433,7 @@
         document.getElementById('slot-image-file').value = '';
         document.getElementById('btn-slot-left').disabled = idx === 0;
         document.getElementById('btn-slot-right').disabled = idx >= Math.min(state.selected.length, getMaxSlots()) - 1;
+        document.getElementById('slot-external-links').innerHTML = buildExternalLinksHtml(m);
         document.getElementById('modal-slot').classList.remove('hidden');
       }
       function closeSlotModal() {
@@ -1510,6 +1568,33 @@
         loadMovieList(state.lastMode, state.lastQuery, state.nextPage, true);
       });
 
+      function buildExternalLinksHtml(movie) {
+        const links = [];
+        const idStr = String(movie.id || '');
+        if (idStr.startsWith('tmdb-')) {
+          const numId = idStr.replace(/^tmdb-/, '');
+          links.push({
+            label: 'TMDBで詳細を見る',
+            url: `https://www.themoviedb.org/movie/${encodeURIComponent(numId)}?language=ja`
+          });
+        }
+        links.push({
+          label: 'Filmarksで探す',
+          url: `https://filmarks.com/search/movies?q=${encodeURIComponent(movie.title || '')}`
+        });
+        links.push({
+          label: 'Googleで配信・詳細を検索',
+          url: `https://www.google.com/search?q=${encodeURIComponent((movie.title || '') + ' 映画')}`
+        });
+        return links.map(l => `
+          <a href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer"
+            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-obsidian hover:bg-white/10 border border-white/15 text-[11px] text-gold-light hover:text-gold transition-colors">
+            <span>${escapeHtml(l.label)}</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+        `).join('');
+      }
+
       function openMovieInfoModal(movieId) {
         const m = state.movieCache[movieId];
         if (!m) return;
@@ -1532,6 +1617,7 @@
         document.getElementById('info-overview').textContent = m.overview
           ? m.overview
           : '日本語のあらすじ情報はまだ登録されていません。';
+        document.getElementById('info-external-links').innerHTML = buildExternalLinksHtml(m);
         const isSelected = state.selected.slice(0, getMaxSlots()).some(s => s.movieId === movieId);
         document.getElementById('btn-info-toggle-pick').textContent = isSelected ? '選択から外す' : 'この映画を選ぶ';
         document.getElementById('modal-movie-info').classList.remove('hidden');
@@ -1831,6 +1917,100 @@
         saveState();
         closeSlotModal();
         renderAll();
+      });
+
+      function getCanvasCoords(canvas, clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: (clientX - rect.left) * (canvas.width / rect.width),
+          y: (clientY - rect.top) * (canvas.height / rect.height)
+        };
+      }
+
+      function hitTestCanvasSlot(px, py) {
+        for (const r of state.canvasSlotRects) {
+          if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h) {
+            return r.i;
+          }
+        }
+        return -1;
+      }
+
+      function swapOrMoveCanvasSlots(fromIdx, toIdx) {
+        if (fromIdx === toIdx || fromIdx < 0 || fromIdx >= state.selected.length) return;
+        const max = getMaxSlots();
+        const clampedTo = Math.max(0, Math.min(toIdx, Math.min(state.selected.length, max) - 1));
+        if (fromIdx === clampedTo) return;
+        const tmp = state.selected[fromIdx];
+        state.selected[fromIdx] = state.selected[clampedTo];
+        state.selected[clampedTo] = tmp;
+        saveState();
+        renderAll();
+      }
+
+      const shareCanvasEl = document.getElementById('share-canvas');
+
+      shareCanvasEl.addEventListener('pointerdown', (e) => {
+        const pt = getCanvasCoords(shareCanvasEl, e.clientX, e.clientY);
+        const idx = hitTestCanvasSlot(pt.x, pt.y);
+        if (idx === -1 || idx >= Math.min(state.selected.length, getMaxSlots())) return;
+        e.preventDefault();
+        state.canvasDrag = {
+          fromIdx: idx,
+          hoverIdx: idx,
+          startX: pt.x,
+          startY: pt.y,
+          curX: pt.x,
+          curY: pt.y,
+          moved: false
+        };
+        try { shareCanvasEl.setPointerCapture(e.pointerId); } catch (err) {}
+      });
+
+      shareCanvasEl.addEventListener('pointermove', (e) => {
+        const pt = getCanvasCoords(shareCanvasEl, e.clientX, e.clientY);
+        if (!state.canvasDrag) {
+          const hit = hitTestCanvasSlot(pt.x, pt.y);
+          shareCanvasEl.style.cursor = (hit !== -1 && hit < Math.min(state.selected.length, getMaxSlots())) ? 'grab' : 'default';
+          return;
+        }
+        e.preventDefault();
+        const dx = pt.x - state.canvasDrag.startX;
+        const dy = pt.y - state.canvasDrag.startY;
+        if (!state.canvasDrag.moved && Math.hypot(dx, dy) > 12) {
+          state.canvasDrag.moved = true;
+        }
+        if (state.canvasDrag.moved) {
+          state.canvasDrag.curX = pt.x;
+          state.canvasDrag.curY = pt.y;
+          state.canvasDrag.hoverIdx = hitTestCanvasSlot(pt.x, pt.y);
+          renderCanvas();
+        }
+      });
+
+      function finishCanvasDrag(e) {
+        if (!state.canvasDrag) return;
+        const { fromIdx, hoverIdx, moved } = state.canvasDrag;
+        state.canvasDrag = null;
+        try { shareCanvasEl.releasePointerCapture(e.pointerId); } catch (err) {}
+        if (moved) {
+          if (hoverIdx !== -1 && hoverIdx !== fromIdx) {
+            swapOrMoveCanvasSlots(fromIdx, hoverIdx);
+          } else {
+            renderCanvas();
+          }
+        } else {
+          // Quick tap on a poster opens its edit/remove modal
+          renderCanvas();
+          openSlotModal(fromIdx);
+        }
+      }
+
+      shareCanvasEl.addEventListener('pointerup', finishCanvasDrag);
+      shareCanvasEl.addEventListener('pointercancel', () => {
+        if (!state.canvasDrag) return;
+        state.canvasDrag = null;
+        renderCanvas();
       });
 
       document.getElementById('btn-download-png').addEventListener('click', downloadCanvasPng);
