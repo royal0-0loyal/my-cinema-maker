@@ -78,8 +78,8 @@ async function fetchMovieMeta(tok, key) {
 
 export default async function handler(req) {
   const { searchParams } = new URL(req.url);
-  const rawIds = (searchParams.get('m') || '').split(',').map((s) => s.trim()).filter((s) => /^t?\d+$/.test(s)).slice(0, 9);
-  const defaultTitle = rawIds.length <= 3 ? '人生が変わった映像作品 ベスト3' : (rawIds.length === 4 ? '人生が変わった映像作品 4選' : '人生が変わった映像作品 9選');
+  const rawIds = (searchParams.get('m') || '').split(',').map((s) => s.trim()).filter((s) => /^t?\d+$/.test(s)).slice(0, 10);
+  const defaultTitle = rawIds.length <= 3 ? '人生が変わった映像作品 ベスト3' : (rawIds.length === 4 ? '人生が変わった映像作品 4選' : (rawIds.length >= 10 ? '人生が変わった映像作品 10選' : '人生が変わった映像作品 9選'));
   const title = (searchParams.get('t') || (rawIds.length ? defaultTitle : '人生が変わった映像作品')).slice(0, 36);
   const handle = (searchParams.get('u') || '').slice(0, 28);
   const themeKey = searchParams.get('th') || 'gold';
@@ -163,7 +163,7 @@ export default async function handler(req) {
     );
 
   const topRow = isTwoRows ? movies.slice(0, 5) : movies;
-  const bottomRow = isTwoRows ? movies.slice(5, 9) : [];
+  const bottomRow = isTwoRows ? movies.slice(5, 10) : [];
 
   const tree = h(
     'div',

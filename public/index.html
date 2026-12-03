@@ -276,10 +276,11 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
             <div>
               <label class="block text-[11px] text-muted mb-1">レイアウト</label>
-              <div class="grid grid-cols-3 gap-1 bg-obsidian p-1 rounded-xl border border-white/10" id="layout-switcher">
-                <button type="button" data-layout="grid9" class="layout-btn py-1.5 rounded-lg text-xs font-semibold transition-colors">3×3 (9本)</button>
-                <button type="button" data-layout="grid4" class="layout-btn py-1.5 rounded-lg text-xs font-semibold transition-colors">2×2 (4本)</button>
-                <button type="button" data-layout="top3" class="layout-btn py-1.5 rounded-lg text-xs font-semibold transition-colors">ベスト3</button>
+              <div class="grid grid-cols-4 gap-1 bg-obsidian p-1 rounded-xl border border-white/10" id="layout-switcher">
+                <button type="button" data-layout="grid10" class="layout-btn py-1.5 rounded-lg text-[11px] font-semibold transition-colors">10選</button>
+                <button type="button" data-layout="grid9" class="layout-btn py-1.5 rounded-lg text-[11px] font-semibold transition-colors">9選</button>
+                <button type="button" data-layout="grid4" class="layout-btn py-1.5 rounded-lg text-[11px] font-semibold transition-colors">4選</button>
+                <button type="button" data-layout="top3" class="layout-btn py-1.5 rounded-lg text-[11px] font-semibold transition-colors">3選</button>
               </div>
             </div>
 
@@ -310,7 +311,7 @@
               <input id="toggle-overlay-text" type="checkbox" class="w-4 h-4 accent-amber-400 cursor-pointer">
             </div>
             <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-obsidian/70 border border-white/10">
-              <label for="toggle-rank-badge" class="text-xs text-cream/90 cursor-pointer select-none">番号（01〜09）を表示</label>
+              <label for="toggle-rank-badge" class="text-xs text-cream/90 cursor-pointer select-none">番号（01〜10）を表示</label>
               <input id="toggle-rank-badge" type="checkbox" checked class="w-4 h-4 accent-amber-400 cursor-pointer">
             </div>
           </div>
@@ -548,9 +549,10 @@
       };
 
       const LAYOUT_CONFIG = {
-        grid9: { max: 9, cols: 3, rows: 3, width: 1200, height: 1720, defaultTitle: '人生が変わった映像作品 9選' },
-        grid4: { max: 4, cols: 2, rows: 2, width: 1200, height: 1680, defaultTitle: '人生が変わった映像作品 4選' },
-        top3:  { max: 3, cols: 3, rows: 1, width: 1200, height: 740,  defaultTitle: '人生が変わった映像作品 ベスト3' }
+        grid10: { max: 10, cols: 5, rows: 2, width: 1200, height: 920,  defaultTitle: '人生が変わった映像作品 10選' },
+        grid9:  { max: 9,  cols: 3, rows: 3, width: 1200, height: 1720, defaultTitle: '人生が変わった映像作品 9選' },
+        grid4:  { max: 4,  cols: 2, rows: 2, width: 1200, height: 1680, defaultTitle: '人生が変わった映像作品 4選' },
+        top3:   { max: 3,  cols: 3, rows: 1, width: 1200, height: 740,  defaultTitle: '人生が変わった映像作品 ベスト3' }
       };
 
       const state = {
@@ -1084,7 +1086,7 @@
 
         document.querySelectorAll('#layout-switcher .layout-btn').forEach(btn => {
           const active = btn.getAttribute('data-layout') === state.layout;
-          btn.className = `layout-btn py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+          btn.className = `layout-btn py-1.5 rounded-lg text-[11px] font-semibold transition-colors ${
             active ? 'bg-gold text-obsidian' : 'text-muted hover:text-cream'
           }`;
         });
@@ -1220,7 +1222,7 @@
         const footerHeight = (isTop3 && state.aspectRatio !== 'square') ? 68 : 82;
         const availH = cfg.height - gridTop - footerHeight;
         const availW = cfg.width - padX * 2;
-        const gap = isTop3 ? 24 : (state.layout === 'grid4' ? 26 : 18);
+        const gap = isTop3 ? 24 : (state.layout === 'grid4' ? 26 : (state.layout === 'grid10' ? 14 : 18));
 
         let cellW = (availW - gap * (cfg.cols - 1)) / cfg.cols;
         let cellH = (availH - gap * (cfg.rows - 1)) / cfg.rows;
@@ -1328,7 +1330,7 @@
               ctx.restore();
             }
 
-            const innerPad = state.layout === 'grid9' ? 16 : 22;
+            const innerPad = (state.layout === 'grid10' ? 12 : (state.layout === 'grid9' ? 16 : 22));
             const textMaxW = cellW - innerPad * 2;
             let bottomY = cy + cellH - innerPad;
 
@@ -1353,7 +1355,7 @@
                 ctx.fillText(String(movie.year), cx + innerPad, bottomY, textMaxW);
                 bottomY -= (state.layout === 'grid9' ? 24 : 30);
               }
-              const titleSize = state.layout === 'grid9' ? 22 : (state.layout === 'grid4' ? 30 : 24);
+              const titleSize = state.layout === 'grid10' ? 18 : (state.layout === 'grid9' ? 22 : (state.layout === 'grid4' ? 30 : 24));
               ctx.fillStyle = '#ffffff';
               ctx.font = `700 ${titleSize}px "Hiragino Mincho ProN", "Yu Mincho", "Times New Roman", serif`;
               const titleLines = wrapJapaneseText(ctx, movie.title, textMaxW, 2);
@@ -1513,6 +1515,7 @@
       function inferLayoutFromCount(count) {
         if (count <= 3) return 'top3';
         if (count === 4) return 'grid4';
+        if (count >= 10) return 'grid10';
         return 'grid9';
       }
 
@@ -2616,9 +2619,11 @@
           sharedSnapshot = { layout: l, theme: th, title: t, handle: u, movies: sharedMovies };
 
           const grid = document.getElementById('shared-poster-grid');
-          grid.className = sharedMovies.length <= 4
-            ? 'grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-3.5 sm:gap-5'
-            : 'grid grid-cols-2 sm:grid-cols-3 gap-3.5 sm:gap-5';
+          grid.className = sharedMovies.length >= 10
+            ? 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-4'
+            : (sharedMovies.length <= 4
+                ? 'grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-3.5 sm:gap-5'
+                : 'grid grid-cols-2 sm:grid-cols-3 gap-3.5 sm:gap-5');
 
           grid.innerHTML = sharedMovies.map((m, idx) => `
             <div data-shared-movie-id="${escapeHtml(m.id)}" role="button" tabindex="0"

@@ -15,7 +15,7 @@ export default async function handler(req, res) {
     .split(',')
     .map((s) => s.trim())
     .filter((s) => /^t?\d+$/.test(s))
-    .slice(0, 9);
+    .slice(0, 10);
 
   if (tokens.length === 0) {
     return res.status(200).json({ results: [] });
