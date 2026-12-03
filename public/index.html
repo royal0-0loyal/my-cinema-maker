@@ -294,6 +294,15 @@
             </div>
           </div>
 
+          <!-- Aspect Ratio Selector (縦長 / 正方形) -->
+          <div class="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-obsidian/70 border border-white/10 mb-2">
+            <span class="text-xs text-cream/90">画像サイズ</span>
+            <div class="inline-flex rounded-lg bg-surface p-0.5 border border-white/10" id="aspect-switcher">
+              <button type="button" data-aspect="portrait" class="aspect-btn px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors">縦長（ポスター比率）</button>
+              <button type="button" data-aspect="square" class="aspect-btn px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors">正方形（1:1）</button>
+            </div>
+          </div>
+
           <!-- Poster Label & Badge Toggles -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3.5">
             <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-obsidian/70 border border-white/10">
@@ -566,6 +575,7 @@
         isLoadingMore: false,
         selected: [],
         layout: 'grid9',
+        aspectRatio: 'portrait',
         theme: 'gold',
         overlayText: false,
         showRankBadge: true,
@@ -607,6 +617,7 @@
             selected: state.selected,
             selectedMovies,
             layout: state.layout,
+            aspectRatio: state.aspectRatio,
             theme: state.theme,
             overlayText: state.overlayText,
             showRankBadge: state.showRankBadge,
@@ -631,6 +642,7 @@
           }
           if (Array.isArray(p.selected)) state.selected = p.selected;
           if (p.layout && LAYOUT_CONFIG[p.layout]) state.layout = p.layout;
+          if (p.aspectRatio === 'square' || p.aspectRatio === 'portrait') state.aspectRatio = p.aspectRatio;
           if (p.theme && THEMES[p.theme]) state.theme = p.theme;
           if (typeof p.overlayText === 'boolean') state.overlayText = p.overlayText;
           if (typeof p.showRankBadge === 'boolean') state.showRankBadge = p.showRankBadge;
@@ -675,6 +687,14 @@
 
       function getMaxSlots() {
         return LAYOUT_CONFIG[state.layout].max;
+      }
+
+      function getEffectiveCanvasCfg() {
+        const base = LAYOUT_CONFIG[state.layout];
+        if (state.aspectRatio === 'square') {
+          return { ...base, width: 1200, height: 1200 };
+        }
+        return base;
       }
 
       // ---- Backend Proxy API (/api/search & /api/poster) with automatic Apple iTunes fallback ----
@@ -1072,6 +1092,12 @@
             active ? 'bg-gold text-obsidian' : 'text-muted hover:text-cream'
           }`;
         });
+        document.querySelectorAll('#aspect-switcher .aspect-btn').forEach(btn => {
+          const active = btn.getAttribute('data-aspect') === state.aspectRatio;
+          btn.className = `aspect-btn px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors ${
+            active ? 'bg-gold text-obsidian' : 'text-muted hover:text-cream'
+          }`;
+        });
 
         const slotsWrap = document.getElementById('selected-slots-list');
         const visibleSlots = state.selected.slice(0, cfg.max);
@@ -1138,7 +1164,7 @@
       async function renderCanvas() {
         const canvas = document.getElementById('share-canvas');
         const ctx = canvas.getContext('2d');
-        const cfg = LAYOUT_CONFIG[state.layout];
+        const cfg = getEffectiveCanvasCfg();
         const th = THEMES[state.theme];
 
         canvas.width = cfg.width;
@@ -2105,6 +2131,15 @@
         renderCanvas();
       });
 
+      document.getElementById('aspect-switcher').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-aspect]');
+        if (!btn) return;
+        state.aspectRatio = btn.getAttribute('data-aspect');
+        saveState();
+        renderControlsState();
+        renderCanvas();
+      });
+
       document.getElementById('toggle-overlay-text').addEventListener('change', (e) => {
         state.overlayText = e.target.checked;
         saveState();
@@ -2362,7 +2397,7 @@
       }
 
       function hitTestCanvasTrash(px, py) {
-        const cfg = LAYOUT_CONFIG[state.layout];
+        const cfg = getEffectiveCanvasCfg();
         const r = getCanvasTrashRect(cfg);
         return px >= r.x - 24 && px <= r.x + r.w + 24 && py >= r.y - 24 && py <= r.y + r.h + 24;
       }
