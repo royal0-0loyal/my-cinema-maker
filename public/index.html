@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>人生が変わった映像作品メーカー — 選んで画像にして共有しよう</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%230b0c10%22/%3E%3Crect x=%224%22 y=%224%22 width=%2256%22 height=%2256%22 rx=%2211%22 fill=%22none%22 stroke=%22%23e5a93c%22 stroke-width=%222.5%22/%3E%3Crect x=%2214%22 y=%2224%22 width=%2236%22 height=%2224%22 rx=%224%22 fill=%22%23e5a93c%22/%3E%3Cpath d=%22M14 20 L50 14 L52 22 L16 28 Z%22 fill=%22%23f5c86b%22/%3E%3Cpolygon points=%2228,30 28,42 39,36%22 fill=%22%230b0c10%22/%3E%3C/svg%3E">
-  <meta name="description" content="人生が変わった作品を選んで公式ポスター入りの1枚の画像にまとめ、XなどのSNSで共有できる無料メーカーです。">
+  <meta name="description" content="人生が変わった映像作品を選んで公式ポスター入りの1枚の画像にまとめ、XなどのSNSで共有できる無料メーカーです。">
   <meta property="og:title" content="人生が変わった映像作品メーカー">
   <meta property="og:description" content="好きな映画を選んで公式ポスター入りの1枚の画像にまとめてSNSで共有しよう。">
   <meta property="og:type" content="website">
@@ -125,7 +125,7 @@
               <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
               <span id="shared-badge-label">シェアされた作品リスト</span>
             </div>
-            <h2 id="shared-title" class="font-serif text-2xl sm:text-3xl font-bold text-cream leading-snug">人生が変わった作品</h2>
+            <h2 id="shared-title" class="font-serif text-2xl sm:text-3xl font-bold text-cream leading-snug">人生が変わった映像作品</h2>
             <p id="shared-handle" class="hidden text-xs sm:text-sm text-muted mt-1"></p>
           </div>
           <div class="flex flex-wrap items-center gap-2 shrink-0">
@@ -148,7 +148,7 @@
         <div class="mt-8 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-center gap-3">
           <button id="btn-start-own-bottom" type="button" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl bg-gold hover:bg-gold-light text-obsidian font-bold text-sm sm:text-base transition-colors shadow-lg shadow-gold/15">
             <i data-lucide="wand-2" class="w-4 h-4"></i>
-            <span>自分の「人生が変わった作品」を作る</span>
+            <span>自分の「人生が変わった映像作品」を作る</span>
           </button>
           <button id="btn-remix-shared" type="button" class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-3.5 rounded-xl bg-surfaceLight hover:bg-white/10 border border-white/15 text-xs sm:text-sm text-cream transition-colors">
             <i data-lucide="copy" class="w-4 h-4 text-gold"></i>
@@ -334,7 +334,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-4">
             <div>
               <label for="input-card-title" class="block text-[11px] text-muted mb-1">画像のタイトル</label>
-              <input id="input-card-title" type="text" value="人生が変わった作品 9選" class="w-full px-3 py-2 rounded-xl bg-obsidian border border-white/10 text-xs sm:text-sm text-cream focus:outline-none focus:border-gold">
+              <input id="input-card-title" type="text" value="人生が変わった映像作品 9選" class="w-full px-3 py-2 rounded-xl bg-obsidian border border-white/10 text-xs sm:text-sm text-cream focus:outline-none focus:border-gold">
             </div>
             <div>
               <label for="input-user-handle" class="block text-[11px] text-muted mb-1">名前・XアカウントID（任意）</label>
@@ -342,7 +342,7 @@
             </div>
             <div class="sm:col-span-2">
               <label for="input-footer-note" class="block text-[11px] text-muted mb-1">ひとことメッセージ（任意）</label>
-              <input id="input-footer-note" type="text" placeholder="例：世界が変わった作品" class="w-full px-3 py-2 rounded-xl bg-obsidian border border-white/10 text-xs sm:text-sm text-cream placeholder:text-muted/60 focus:outline-none focus:border-gold">
+              <input id="input-footer-note" type="text" placeholder="例：世界が変わった映像作品" class="w-full px-3 py-2 rounded-xl bg-obsidian border border-white/10 text-xs sm:text-sm text-cream placeholder:text-muted/60 focus:outline-none focus:border-gold">
             </div>
           </div>
 
@@ -548,9 +548,9 @@
       };
 
       const LAYOUT_CONFIG = {
-        grid9: { max: 9, cols: 3, rows: 3, width: 1200, height: 1720, defaultTitle: '人生が変わった作品 9選' },
-        grid4: { max: 4, cols: 2, rows: 2, width: 1200, height: 1680, defaultTitle: '人生が変わった作品 4選' },
-        top3:  { max: 3, cols: 3, rows: 1, width: 1200, height: 740,  defaultTitle: '人生が変わった作品 ベスト3' }
+        grid9: { max: 9, cols: 3, rows: 3, width: 1200, height: 1720, defaultTitle: '人生が変わった映像作品 9選' },
+        grid4: { max: 4, cols: 2, rows: 2, width: 1200, height: 1680, defaultTitle: '人生が変わった映像作品 4選' },
+        top3:  { max: 3, cols: 3, rows: 1, width: 1200, height: 740,  defaultTitle: '人生が変わった映像作品 ベスト3' }
       };
 
       const state = {
@@ -581,7 +581,7 @@
         theme: 'gold',
         overlayText: false,
         showRankBadge: true,
-        cardTitle: '人生が変わった作品 9選',
+        cardTitle: '人生が変わった映像作品 9選',
         titleTouched: false,
         userHandle: '',
         footerNote: '',
@@ -1377,7 +1377,7 @@
         ctx.fillStyle = th.subtext;
         ctx.textAlign = 'left';
         ctx.font = '400 18px Inter, "Hiragino Kaku Gothic ProN", sans-serif';
-        ctx.fillText(state.footerNote.trim() || '世界が変わった作品', padX, footerY, cfg.width - padX * 2 - 220);
+        ctx.fillText(state.footerNote.trim() || '世界が変わった映像作品', padX, footerY, cfg.width - padX * 2 - 220);
 
         ctx.fillStyle = th.accent;
         ctx.textAlign = 'right';

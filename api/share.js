@@ -17,10 +17,10 @@ export default async function handler(req, res) {
   const m = String(req.query.m || '').replace(/[^0-9t,]/g, '').slice(0, 140);
   const count = m ? m.split(',').filter(Boolean).length : 0;
   const inferredL = count <= 3 ? 'top3' : (count === 4 ? 'grid4' : 'grid9');
-  const defaultTitles = { top3: '人生が変わった作品 ベスト3', grid4: '人生が変わった作品 4選', grid9: '人生が変わった作品 9選' };
+  const defaultTitles = { top3: '人生が変わった映像作品 ベスト3', grid4: '人生が変わった映像作品 4選', grid9: '人生が変わった映像作品 9選' };
   const l = String(req.query.l || inferredL).replace(/[^a-z0-9]/gi, '');
   const th = String(req.query.th || 'gold').replace(/[^a-z0-9]/gi, '');
-  const t = String(req.query.t || defaultTitles[l] || '人生が変わった作品').slice(0, 60);
+  const t = String(req.query.t || defaultTitles[l] || '人生が変わった映像作品').slice(0, 60);
   const u = String(req.query.u || '').slice(0, 40);
 
   const parts = [];

@@ -79,14 +79,14 @@ async function fetchMovieMeta(tok, key) {
 export default async function handler(req) {
   const { searchParams } = new URL(req.url);
   const rawIds = (searchParams.get('m') || '').split(',').map((s) => s.trim()).filter((s) => /^t?\d+$/.test(s)).slice(0, 9);
-  const defaultTitle = rawIds.length <= 3 ? '人生が変わった作品 ベスト3' : (rawIds.length === 4 ? '人生が変わった作品 4選' : '人生が変わった作品 9選');
-  const title = (searchParams.get('t') || (rawIds.length ? defaultTitle : '人生が変わった作品')).slice(0, 36);
+  const defaultTitle = rawIds.length <= 3 ? '人生が変わった映像作品 ベスト3' : (rawIds.length === 4 ? '人生が変わった映像作品 4選' : '人生が変わった映像作品 9選');
+  const title = (searchParams.get('t') || (rawIds.length ? defaultTitle : '人生が変わった映像作品')).slice(0, 36);
   const handle = (searchParams.get('u') || '').slice(0, 28);
   const themeKey = searchParams.get('th') || 'gold';
   const th = THEMES[themeKey] || THEMES.gold;
 
   const key = (process.env.TMDB_API_KEY || '').trim();
-  const allText = `${title} ${handle} MY LIFE-CHANGING WORKS #人生が変わった映像作品 世界が変わった作品を公式ポスターでシェアしよう by 0123456789`;
+  const allText = `${title} ${handle} MY LIFE-CHANGING WORKS #人生が変わった映像作品 世界が変わった映像作品を公式ポスターでシェアしよう by 0123456789`;
 
   const [fetchedMovies, fontData] = await Promise.all([
     (key && rawIds.length > 0)
@@ -254,7 +254,7 @@ export default async function handler(req) {
               color: th.sub
             }
           },
-          '世界が変わった作品を公式ポスターでシェアしよう'
+          '世界が変わった映像作品を公式ポスターでシェアしよう'
         ),
     // Footer
     h(
