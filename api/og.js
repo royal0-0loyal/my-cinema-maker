@@ -86,7 +86,7 @@ export default async function handler(req) {
   const th = THEMES[themeKey] || THEMES.gold;
 
   const key = (process.env.TMDB_API_KEY || '').trim();
-  const allText = `${title} ${handle} MY LIFE-CHANGING WORKS #人生が変わった作品 世界が変わった作品を公式ポスターでシェアしよう by 0123456789`;
+  const allText = `${title} ${handle} MY LIFE-CHANGING WORKS #人生が変わった映像作品 世界が変わった作品を公式ポスターでシェアしよう by 0123456789`;
 
   const [fetchedMovies, fontData] = await Promise.all([
     (key && rawIds.length > 0)
@@ -212,7 +212,7 @@ export default async function handler(req) {
         handle
           ? h('div', { style: { display: 'flex', fontSize: '18px', color: th.sub } }, `by ${handle}`)
           : null,
-        h('div', { style: { display: 'flex', fontSize: '18px', color: th.accent, marginTop: '2px' } }, '#人生が変わった作品')
+        h('div', { style: { display: 'flex', fontSize: '18px', color: th.accent, marginTop: '2px' } }, '#人生が変わった映像作品')
       )
     ),
     // Posters Area

@@ -1382,7 +1382,7 @@
         ctx.fillStyle = th.accent;
         ctx.textAlign = 'right';
         ctx.font = '600 18px Inter, "Hiragino Kaku Gothic ProN", sans-serif';
-        ctx.fillText('#人生が変わった作品', cfg.width - padX, footerY);
+        ctx.fillText('#人生が変わった映像作品', cfg.width - padX, footerY);
 
         // Draw live drag-and-drop highlight overlay on canvas (only during active drag)
         if (state.canvasDrag && state.canvasDrag.moved) {
@@ -1555,7 +1555,7 @@
         const max = getMaxSlots();
         const visible = state.selected.slice(0, max).map(s => state.movieCache[s.movieId]).filter(Boolean);
         const title = state.cardTitle.trim() || LAYOUT_CONFIG[state.layout].defaultTitle;
-        const tags = '#人生が変わった作品';
+        const tags = '#人生が変わった映像作品';
         const siteUrl = buildShareUrl();
         const urlPart = (appendUrlInText && siteUrl) ? `\n${siteUrl}` : '';
 
