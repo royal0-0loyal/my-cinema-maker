@@ -331,10 +331,16 @@
                 <span>その他でシェア</span>
               </button>
             </div>
-            <button id="btn-copy-text" type="button" class="w-full py-2 px-3 rounded-xl bg-surfaceLight/60 hover:bg-white/10 border border-white/10 text-xs text-muted hover:text-cream flex items-center justify-center gap-1.5 transition-colors">
-              <i data-lucide="copy" class="w-3.5 h-3.5 text-gold"></i>
-              <span>投稿文をコピー</span>
-            </button>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btn-copy-url" type="button" class="py-2 px-3 rounded-xl bg-surfaceLight/60 hover:bg-white/10 border border-white/10 text-xs text-cream flex items-center justify-center gap-1.5 transition-colors">
+                <i data-lucide="link" class="w-3.5 h-3.5 text-gold"></i>
+                <span>URLだけコピー</span>
+              </button>
+              <button id="btn-copy-text" type="button" class="py-2 px-3 rounded-xl bg-surfaceLight/60 hover:bg-white/10 border border-white/10 text-xs text-muted hover:text-cream flex items-center justify-center gap-1.5 transition-colors">
+                <i data-lucide="copy" class="w-3.5 h-3.5 text-gold"></i>
+                <span>投稿文をコピー</span>
+              </button>
+            </div>
             <p class="text-[11px] text-muted text-center leading-relaxed">
               「Xでシェア」は画像を自動コピーして投稿画面を開きます（Ctrl+V / ⌘+V・長押し貼付で添付）。スマホで画像ごと直接送る場合は「その他でシェア」も使えます。
             </p>
@@ -469,7 +475,11 @@
             <p id="info-overview" class="mt-3 text-xs sm:text-sm text-cream/85 leading-relaxed whitespace-pre-line"></p>
           </div>
         </div>
-        <div id="info-external-links" class="mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center gap-2"></div>
+        <div id="info-providers-wrap" class="mt-4 pt-3 border-t border-white/10">
+          <div class="text-[11px] font-semibold text-muted mb-2">日本で観られる配信サービス</div>
+          <div id="info-providers-body" class="text-xs text-muted">読み込み中...</div>
+        </div>
+        <div id="info-external-links" class="mt-3 pt-3 border-t border-white/10 flex flex-wrap items-center gap-2"></div>
         <div class="mt-4 pt-3 border-t border-white/10 flex items-center justify-end gap-2">
           <button id="btn-info-close-bottom" type="button" class="px-3.5 py-2 rounded-xl bg-surfaceLight hover:bg-white/10 text-xs text-cream">閉じる</button>
           <button id="btn-info-toggle-pick" type="button" class="px-4 py-2 rounded-xl bg-gold hover:bg-gold-light text-obsidian font-semibold text-xs">この映画を選ぶ</button>
@@ -516,6 +526,7 @@
         indexFetchedCache: {},
         indexNextPageCache: {},
         activeInfoMovieId: null,
+        providerCache: {},
         dragSourceIdx: null,
         canvasSlotRects: [],
         canvasDrag: null,
@@ -1355,6 +1366,19 @@
         }
       }
 
+      function copyShareUrlOnly() {
+        const url = buildShareUrl();
+        if (!url) {
+          showToast('URLを生成できませんでした');
+          return;
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(url).then(() => showToast('シェア用URLをコピーしました！')).catch(() => fallbackCopy(url));
+        } else {
+          fallbackCopy(url);
+        }
+      }
+
       function fallbackCopy(text) {
         const ta = document.createElement('textarea');
         ta.value = text;
@@ -1692,6 +1716,91 @@
         `).join('');
       }
 
+      function getProviderSearchUrl(providerName, movieTitle, fallbackLink) {
+        const name = String(providerName || '').toLowerCase();
+        const q = encodeURIComponent(movieTitle || '');
+        if (name.includes('netflix')) return `https://www.netflix.com/search?q=${q}`;
+        if (name.includes('amazon') || name.includes('prime')) return `https://www.amazon.co.jp/s?k=${q}&i=instant-video`;
+        if (name.includes('u-next') || name.includes('unext')) return `https://video.unext.jp/freeword?query=${q}`;
+        if (name.includes('disney')) return `https://www.disneyplus.com/ja-jp`;
+        if (name.includes('hulu')) return `https://www.hulu.jp/search?q=${q}`;
+        if (name.includes('apple')) return `https://tv.apple.com/jp/search?term=${q}`;
+        if (name.includes('youtube') || name.includes('google play')) return `https://www.youtube.com/results?search_query=${encodeURIComponent((movieTitle || '') + ' 映画')}`;
+        if (name.includes('abema')) return `https://abema.tv/search?q=${q}`;
+        if (name.includes('dmm')) return `https://tv.dmm.com/vod/list/?keyword=${q}`;
+        if (name.includes('lemino')) return `https://lemino.docomo.ne.jp/search?word=${q}`;
+        if (name.includes('telasa')) return `https://www.telasa.jp/search?q=${q}`;
+        if (name.includes('wowow')) return `https://wod.wowow.co.jp/search?keyword=${q}`;
+        return fallbackLink || `https://www.google.com/search?q=${encodeURIComponent((movieTitle || '') + ' ' + providerName)}`;
+      }
+
+      function renderProvidersHtml(data, movieTitle) {
+        const flat = Array.isArray(data.flatrate) ? data.flatrate : [];
+        const rent = Array.isArray(data.rent) ? data.rent : [];
+        const link = data.link || '';
+
+        if (flat.length === 0 && rent.length === 0) {
+          return '<span class="text-xs text-muted">現在、日本の主な配信サービス情報は見つかりませんでした。</span>';
+        }
+
+        const renderRow = (label, items) => {
+          if (items.length === 0) return '';
+          const pills = items.map(p => {
+            const href = getProviderSearchUrl(p.name, movieTitle, link);
+            return `
+              <a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer"
+                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-obsidian hover:bg-white/10 border border-white/15 text-[11px] text-cream hover:border-gold/50 transition-colors">
+                ${p.logo ? `<img src="${escapeHtml(p.logo)}" alt="${escapeHtml(p.name)}" class="w-4 h-4 rounded object-cover">` : ''}
+                <span>${escapeHtml(p.name)}</span>
+                <span class="text-gold-light" aria-hidden="true">↗</span>
+              </a>
+            `;
+          }).join('');
+          return `
+            <div class="mb-2.5 last:mb-0">
+              <div class="text-[10px] text-muted mb-1">${label}</div>
+              <div class="flex flex-wrap gap-1.5">${pills}</div>
+            </div>
+          `;
+        };
+
+        const credit = link
+          ? `<div class="mt-2 text-[10px] text-muted">配信情報提供：<a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer" class="underline hover:text-cream">JustWatch / TMDB ↗</a></div>`
+          : '';
+
+        return renderRow('見放題（定額）', flat) + renderRow('レンタル', rent) + credit;
+      }
+
+      async function loadMovieProviders(movie) {
+        const wrap = document.getElementById('info-providers-wrap');
+        const body = document.getElementById('info-providers-body');
+        const idStr = String(movie.id || '');
+        if (!idStr.startsWith('tmdb-') || !state.useServerApi) {
+          wrap.classList.add('hidden');
+          return;
+        }
+        wrap.classList.remove('hidden');
+        const numId = idStr.replace(/^tmdb-/, '');
+        if (state.providerCache[numId]) {
+          body.innerHTML = renderProvidersHtml(state.providerCache[numId], movie.title);
+          return;
+        }
+        body.innerHTML = '<span class="inline-flex items-center gap-1.5 text-xs text-muted"><span class="w-3 h-3 rounded-full border-2 border-gold border-t-transparent spinner"></span>配信サービスを確認中...</span>';
+        try {
+          const res = await fetch(`/api/providers?id=${encodeURIComponent(numId)}`);
+          if (!res.ok) throw new Error('HTTP_' + res.status);
+          const data = await res.json();
+          state.providerCache[numId] = data;
+          if (state.activeInfoMovieId === movie.id) {
+            body.innerHTML = renderProvidersHtml(data, movie.title);
+          }
+        } catch (err) {
+          if (state.activeInfoMovieId === movie.id) {
+            body.innerHTML = '<span class="text-xs text-muted">配信情報を取得できませんでした。</span>';
+          }
+        }
+      }
+
       function openMovieInfoModal(movieId) {
         const m = state.movieCache[movieId];
         if (!m) return;
@@ -1721,6 +1830,7 @@
         const isSelected = state.selected.slice(0, getMaxSlots()).some(s => s.movieId === movieId);
         pickBtn.textContent = isSelected ? '選択から外す' : 'この映画を選ぶ';
         document.getElementById('modal-movie-info').classList.remove('hidden');
+        loadMovieProviders(m);
         if (window.lucide) window.lucide.createIcons();
       }
 
@@ -2118,6 +2228,7 @@
       document.getElementById('btn-share-x').addEventListener('click', shareToX);
       document.getElementById('btn-share-other').addEventListener('click', shareOther);
       document.getElementById('btn-copy-text').addEventListener('click', copyShareText);
+      document.getElementById('btn-copy-url').addEventListener('click', copyShareUrlOnly);
 
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
